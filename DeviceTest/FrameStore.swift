@@ -99,15 +99,13 @@ enum FrameStore {
         FrameMath.context.render(image, to: buffer)
         var sample = PhotogrammetrySample(id: record.index, image: buffer)
         sample.metadata = image.properties
-        sample.orientation = .right
+        // Orientation and depth confidence are read-only on a sample, so they can't be passed in.
+        // Both are still saved with the photos for building on a PC.
         if record.gravity.count == 3 {
             sample.gravity = CMAcceleration(x: Double(record.gravity[0]), y: Double(record.gravity[1]), z: Double(record.gravity[2]))
         }
         if let name = record.depth {
             sample.depthDataMap = readBuffer(name, record.depthWidth, record.depthHeight, 4, kCVPixelFormatType_DepthFloat32)
-        }
-        if let name = record.confidence {
-            sample.depthConfidenceMap = readBuffer(name, record.depthWidth, record.depthHeight, 1, kCVPixelFormatType_OneComponent8)
         }
         return sample
     }
