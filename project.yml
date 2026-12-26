@@ -1,0 +1,43 @@
+# XcodeGen turns this file into the Xcode project during the cloud build.
+name: ScanTest
+options:
+  bundleIdPrefix: com.scanapp
+  deploymentTarget:
+    iOS: "27.0"
+settings:
+  base:
+    # Swift 5 language mode: this is a throwaway test app with several
+    # delegate-based Apple APIs. The real app starts in Swift 6 mode.
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1"
+    ENABLE_USER_SCRIPT_SANDBOXING: "YES"
+targets:
+  ScanTest:
+    type: application
+    platform: iOS
+    sources:
+      - path: DeviceTest
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.scanapp.devicetest
+        PRODUCT_NAME: ScanTest
+    info:
+      path: DeviceTest/Info.plist
+      properties:
+        CFBundleDisplayName: Scan Test
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSRequiresIPhoneOS: true
+        UILaunchScreen: {}
+        UIRequiredDeviceCapabilities: [arm64, arkit]
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        NSCameraUsageDescription: The camera and LiDAR scanner capture objects so the app can build 3D models. Scans stay on your phone.
+schemes:
+  ScanTest:
+    build:
+      targets:
+        ScanTest: all

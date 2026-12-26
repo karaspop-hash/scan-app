@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Scan prototype</title>
+<script src="./support.js"></script>
+<script src="./three.min.js"></script>
+<script src="./stage.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#fff}a:hover{color:#fff}
+.pane{position:absolute;inset:0;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .16s linear,visibility 0s .16s}
+.pane.on{opacity:1;visibility:visible;transition:opacity .3s linear .12s}
+.pane.on button,.pane.on input,.pane.on .grab{pointer-events:auto}
+.scan button{font:inherit;color:inherit;border:0;border-radius:0;background:none;padding:0;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background-color .15s,color .15s,opacity .15s}
+.scan button:active{opacity:.6}.scan button[disabled]{opacity:.45;cursor:default}
+.scan button:focus-visible,.scan input:focus-visible,.scan canvas:focus-visible{outline:3px solid #7FEAFF;outline-offset:3px}.scan canvas:focus-visible{outline-offset:-5px}
+.scan .cap{text-transform:uppercase}
+.scan .main,.scan .line{height:56px;width:100%;flex-shrink:0;font-size:18px;line-height:22px;font-weight:600;letter-spacing:.7px;text-align:center}
+.scan .main{background:#fff;color:#000}.scan .line{border:1px solid rgba(255,255,255,.62);background:rgba(0,0,0,.5)}
+.scan .sq{width:44px;height:44px;display:flex;align-items:center;justify-content:center;border:1px solid rgba(255,255,255,.4);background:rgba(0,0,0,.55);box-sizing:border-box}.scan .sq.inv{background:#fff;color:#000;border-color:#fff}
+.scan .bar{position:absolute;left:0;right:0;bottom:0;padding:0 24px 26px;display:flex;background:rgba(0,0,0,.82);border-top:1px solid rgba(255,255,255,.26)}
+.scan .tool{flex:1 1 0;min-width:0;height:58px;margin-top:-1px;border-top:2px solid transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:13px;line-height:15px;font-weight:600;color:#AEB6BE}.scan .tool.sel{border-top-color:#fff;color:#fff}
+.scan .seg{flex:1 1 0;min-width:0;height:46px;font-size:16px;font-weight:600;text-align:center}.scan .seg.sel{background:#fff;color:#000}
+.scan .row{display:flex;align-items:center;width:100%;padding:8px 14px;box-sizing:border-box}.scan .row.sel{background:#fff;color:#000}
+.scan .spec{margin:0;display:flex;border-top:1px solid rgba(255,255,255,.34)}.scan .spec div{flex:1 1 0;padding-top:9px}.scan .spec dt{font-size:14px;line-height:17px;color:#AEB6BE}.scan .spec dd{margin:1px 0 0;font-size:24px;line-height:28px;font-weight:500}
+.scan .tag{position:absolute;left:0;top:0;padding:3px 9px;background:#fff;color:#000;font-size:17px;line-height:22px;font-weight:600;white-space:nowrap}
+.scan .sheet{transform:translateY(105%);transition:transform .42s cubic-bezier(.2,.9,.25,1);touch-action:none}.pane.on .sheet{transform:translateY(var(--drag,0px))}
+@media (prefers-reduced-motion:reduce){.scan .sheet{transition:none}}
+@media (prefers-contrast:more){.scan .sq,.scan .line,.scan .bar{border-color:#fff;background-color:#000}.scan .sq.inv{background:#fff}.scan p,.scan dt{color:#fff!important}}
+</style>
+</helmet>
+<div class="scan" ref="{{ rootRef }}" onPointerDown="{{ down }}" onPointerMove="{{ move }}" onPointerUp="{{ up }}" onPointerCancel="{{ up }}" style="position: relative; width: 402px; height: 874px; overflow: clip; background-color: #000000; color: #FFFFFF; font-family: Barlow, 'DIN Alternate', -apple-system, system-ui, sans-serif; font-variant-numeric: tabular-nums; touch-action: none; user-select: none; -webkit-user-select: none">
+  <div ref="{{ glowRef }}" aria-hidden="true" style="position: absolute; left: -402px; top: -437px; width: 1206px; height: 1311px; background: radial-gradient(closest-side, rgba(116,130,146,.34), rgba(58,68,80,.17) 40%, rgba(0,0,0,0)); pointer-events: none; transition: opacity .8s ease"></div>
+  <canvas ref="{{ cvRef }}" role="application" tabindex="0" onKeyDown="{{ sceneKey }}" aria-label="{{ sceneLabel }}" style="position: absolute; left: 0; top: 0; width: 402px; height: 874px; display: block; pointer-events: none"></canvas>
+  <div aria-hidden="true" class="pane {{ on.scrim }}" style="background: linear-gradient(180deg, rgba(0,0,0,.72), rgba(0,0,0,0) 22%, rgba(0,0,0,0) 54%, rgba(0,0,0,.92) 76%)"></div>
+
+  <section class="pane {{ on.launch }}" aria-label="Welcome">
+    <div style="position: absolute; left: 24px; right: 24px; bottom: 44px; display: flex; flex-direction: column">
+      <h1 class="cap" style="margin: 0; font-size: 58px; line-height: 54px; font-weight: 600; letter-spacing: -0.8px">Hold<br>anything,<br>forever.</h1>
+      <p style="margin: 18px 0 30px; font-size: 19px; line-height: 25px; color: #C3CAD1">Walk around it once. Keep it in 3D, at its true size.</p>
+      <button class="main cap" onClick="{{ go.library }}">Start scanning</button>
+    </div>
+  </section>
+
+  <section class="pane {{ on.library }}" aria-label="Library">
+    <h1 class="cap" style="position: absolute; left: 24px; top: 68px; margin: 0; font-size: 22px; line-height: 44px; font-weight: 600; letter-spacing: 0.4px">Library</h1>
+    <button class="sq inv" aria-label="New scan" onClick="{{ go.choose }}" style="position: absolute; right: 24px; top: 68px"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" stroke-linejoin="miter"><path d="M12 5v14M5 12h14"></path></svg></button>
+    <div style="position: absolute; left: 24px; right: 24px; bottom: 100px; display: flex; flex-direction: column">
+      <h2 class="cap" style="margin: 0 0 14px; font-size: 44px; line-height: 44px; font-weight: 600; letter-spacing: -0.4px">{{ item.name }}</h2>
+      <dl class="spec"><div><dt>Width</dt><dd>{{ item.w }}</dd></div><div><dt>Height</dt><dd>{{ item.h }}</dd></div><div><dt>Depth</dt><dd>{{ item.d }}</dd></div></dl>
+      <div role="group" aria-label="Choose a scan" style="display: flex; gap: 6px; margin: 2px 0">
+        <sc-for list="{{ dots }}" as="d" hint-placeholder-count="3"><button aria-label="{{ d.label }}" aria-pressed="{{ d.on }}" onClick="{{ d.pick }}" style="flex: 1 1 0; height: 44px; display: flex; align-items: center"><span style="width: 100%; height: 2px; background: #FFFFFF; opacity: {{ d.o }}; transition: opacity .35s"></span></button></sc-for>
+      </div>
+      <button class="line cap" onClick="{{ go.studio }}">Open model</button>
+    </div>
+  </section>
+
+  <section class="pane {{ on.choose }}" aria-label="New scan">
+    <button class="sq" aria-label="Close" onClick="{{ go.library }}" style="position: absolute; left: 24px; top: 68px"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+    <h1 class="cap" style="position: absolute; left: 84px; right: 84px; top: 68px; margin: 0; text-align: center; font-size: 19px; line-height: 44px; font-weight: 600; letter-spacing: 0.4px">New scan</h1>
+    <div style="position: absolute; left: 24px; right: 24px; bottom: 44px; display: flex; flex-direction: column">
+      <div role="group" aria-label="What are you scanning?" style="border-top: 1px solid rgba(255,255,255,.28)">
+        <sc-for list="{{ kinds }}" as="k" hint-placeholder-count="3">
+          <button class="row {{ k.sel }}" aria-pressed="{{ k.on }}" onClick="{{ k.pick }}" style="min-height: 68px; border-bottom: 1px solid rgba(255,255,255,.28)">
+            <span style="flex: 1 1 auto; display: flex; flex-direction: column"><span class="cap" style="font-size: 20px; line-height: 24px; font-weight: 600">{{ k.name }}</span><span style="font-size: 16px; line-height: 20px; opacity: .84">{{ k.note }}</span></span>
+            <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" style="opacity: {{ k.tick }}"><path d="M5 12.500l4.600 4.600L19 7.500"></path></svg>
+          </button>
+        </sc-for>
+      </div>
+      <p style="margin: 16px 0 22px; font-size: 16px; line-height: 21px; color: #C3CAD1">{{ kindTip }}</p>
+      <button class="main cap" onClick="{{ startScan }}">Continue</button>
+    </div>
+  </section>
+
+  <section class="pane {{ on.scan }}" aria-label="Scanning">
+    <button class="sq" aria-label="Close" onClick="{{ leaveScan }}" style="position: absolute; left: 24px; top: 68px"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+    <sc-if value="{{ begun }}" hint-placeholder-val="{{ false }}"><button class="sq" aria-label="Start over" onClick="{{ again }}" style="position: absolute; right: 24px; top: 68px"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter"><path d="M5 12a7.500 7.500 0 107.500-7.500H8M11 1.500l-3.200 3 3.200 3"></path></svg></button></sc-if>
+    <div style="position: absolute; left: 24px; right: 24px; bottom: 44px; display: flex; flex-direction: column">
+      <div role="status" style="display: flex; flex-direction: column; justify-content: flex-end; min-height: 98px; margin-bottom: 16px">
+        <sc-if value="{{ warn }}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#FFB829" stroke-width="2" stroke-linejoin="miter" style="margin: 0 0 6px"><path d="M12 3.500L22 20.500H2zM12 10v4.500M12 16.600v1.600"></path></svg></sc-if>
+        <p class="cap" style="margin: 0; font-size: 30px; line-height: 31px; font-weight: 600; letter-spacing: -0.2px; text-wrap: balance; color: {{ scanTone }}; transition: color .3s">{{ scanTitle }}</p>
+        <p style="margin: 6px 0 0; font-size: 17px; line-height: 22px; color: #D5DADF; min-height: 22px">{{ scanNote }}</p>
+      </div>
+      <dl class="spec"><div><dt>Captured</dt><dd>{{ live.cov }}</dd></div><div><dt>Angle</dt><dd>{{ live.ang }}</dd></div><div><dt>Distance</dt><dd>0.9 m</dd></div></dl>
+      <button class="{{ scanBtn }} cap" disabled="{{ scanOff }}" onClick="{{ shutter }}" style="margin-top: 18px">{{ shutterLabel }}</button>
+    </div>
+  </section>
+
+  <section class="pane {{ on.review }}" aria-label="Scan review">
+    <button class="sq" aria-label="Close" onClick="{{ leaveReview }}" style="position: absolute; left: 24px; top: 68px"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+    <div style="position: absolute; left: 24px; right: 24px; bottom: 44px; display: flex; flex-direction: column; gap: 10px">
+      <h1 class="cap" style="margin: 0; font-size: 40px; line-height: 40px; font-weight: 600; letter-spacing: -0.4px">{{ rev.title }}</h1>
+      <p style="margin: 0 0 20px; font-size: 18px; line-height: 24px; color: #C3CAD1; text-wrap: pretty">{{ rev.note }}</p>
+      <button class="main cap" onClick="{{ rev.act }}">{{ rev.main }}</button>
+      <sc-if value="{{ rev.gaps }}" hint-placeholder-val="{{ true }}"><button class="line cap" onClick="{{ go.build }}">Build anyway</button></sc-if>
+    </div>
+  </section>
+
+  <section class="pane {{ on.build }}" aria-label="Building">
+    <div style="position: absolute; left: 24px; right: 24px; bottom: 44px; display: flex; flex-direction: column">
+      <h1 class="cap" style="margin: 0 0 20px; font-size: 40px; line-height: 40px; font-weight: 600; letter-spacing: -0.4px">{{ buildTitle }}</h1>
+      <div role="progressbar" aria-label="Building your model" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ pct }}" style="height: 3px; background: rgba(255,255,255,.26)"><div style="width: {{ pct }}%; height: 3px; background: #FFFFFF"></div></div>
+      <p role="status" style="margin: 12px 0 26px; font-size: 18px; line-height: 24px; color: #C3CAD1">{{ left }}</p>
+      <button class="{{ buildBtn }} cap" onClick="{{ buildAct }}">{{ buildLabel }}</button>
+    </div>
+  </section>
+
+  <section class="pane {{ on.studio }}" aria-label="Model studio">
+    <button class="sq" aria-label="Back to library" onClick="{{ go.library }}" style="position: absolute; left: 24px; top: 68px"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter"><path d="M14.500 5l-7 7 7 7"></path></svg></button>
+    <h1 class="cap" style="position: absolute; left: 120px; right: 120px; top: 68px; margin: 0; text-align: center; font-size: 19px; line-height: 44px; font-weight: 600; letter-spacing: 0.4px; white-space: nowrap">{{ item.name }}</h1>
+    <div role="group" aria-label="Model actions" style="position: absolute; right: 24px; top: 68px; display: flex">
+      <button class="sq" aria-label="View in your room" onClick="{{ go.room }}" style="border-right: 0"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" stroke-linejoin="miter"><path d="M12 7.500l4.500 2.500v5L12 17.500 7.500 15v-5zM7.500 10l4.500 2.500 4.500-2.500M12 12.500v5M3 7V3h4M17 3h4v4M21 17v4h-4M7 21H3v-4"></path></svg></button><button class="sq" aria-label="Export" onClick="{{ go.export }}"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" stroke-linejoin="miter"><path d="M12 14.500V3.500M8 7l4-3.800L16 7M8.500 10.500H6v10h12v-10h-2.500"></path></svg></button>
+    </div>
+    <div class="pane {{ on.light }}">
+      <button ref="{{ lampRef }}" aria-label="Studio light. Drag, or use the arrow keys, to move it" onPointerDown="{{ lampDown }}" onPointerMove="{{ lampMove }}" onPointerUp="{{ lampUp }}" onPointerCancel="{{ lampUp }}" onKeyDown="{{ lampKey }}" style="position: absolute; left: -28px; top: -28px; width: 56px; height: 56px; display: flex; align-items: center; justify-content: center; touch-action: none; transition: none"><svg aria-hidden="true" width="56" height="56" viewBox="0 0 56 56" fill="none" stroke="#FFFFFF" stroke-width="1.500"><circle cx="28" cy="28" r="17"></circle><path d="M28 3v12M28 41v12M3 28h12M41 28h12"></path><circle cx="28" cy="28" r="5" fill="#FFFFFF"></circle></svg></button>
+      <p style="position: absolute; left: 24px; right: 24px; bottom: 122px; margin: 0; font-size: 17px; line-height: 22px; color: #C3CAD1">Drag the light to relight your model.</p>
+    </div>
+    <div class="pane {{ on.material }}">
+      <div role="group" aria-label="Material" style="position: absolute; left: 24px; right: 24px; bottom: 116px; display: flex; border: 1px solid rgba(255,255,255,.34); background: rgba(0,0,0,.6)">
+        <sc-for list="{{ finishes }}" as="f" hint-placeholder-count="4"><button class="seg {{ f.sel }}" aria-pressed="{{ f.on }}" onClick="{{ f.pick }}">{{ f.name }}</button></sc-for>
+      </div>
+    </div>
+    <div class="pane {{ on.measure }}">
+      <span ref="{{ l0 }}" class="tag">{{ item.w }}</span><span ref="{{ l1 }}" class="tag">{{ item.h }}</span><span ref="{{ l2 }}" class="tag">{{ item.d }}</span>
+      <p style="position: absolute; left: 24px; right: 24px; bottom: 122px; margin: 0; font-size: 17px; line-height: 22px; color: #C3CAD1">Each small square on the grid is 1 cm.</p>
+    </div>
+    <div class="pane {{ on.crop }}">
+      <div style="position: absolute; left: 24px; right: 24px; bottom: 116px; height: 46px; display: flex; align-items: center; gap: 18px"><label for="crop" style="font-size: 17px; font-weight: 600; white-space: nowrap">Trim base</label><input id="crop" type="range" min="0" max="100" value="{{ cropV }}" onChange="{{ setCrop }}" onInput="{{ setCrop }}" style="flex: 1 1 auto; min-width: 0; height: 44px; accent-color: #FFFFFF; touch-action: none"></div>
+    </div>
+    <div class="bar" role="group" aria-label="Studio tools">
+      <button class="tool {{ sel.light }}" aria-pressed="{{ is.light }}" onClick="{{ tool.light }}"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" stroke-linejoin="miter"><circle cx="12" cy="12" r="4"></circle><path d="M12 3v1.500M12 19.500V21M3 12h1.500M19.500 12H21M5.600 5.600l1.100 1.100M17.300 17.300l1.100 1.100M18.400 5.600l-1.100 1.100M6.700 17.300l-1.100 1.100"></path></svg>Light</button>
+      <button class="tool {{ sel.material }}" aria-pressed="{{ is.material }}" onClick="{{ tool.material }}"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" stroke-linejoin="miter"><circle cx="12" cy="12" r="8.500"></circle><path d="M12 3.500a8.500 8.500 0 010 17z" fill="currentColor"></path></svg>Material</button>
+      <button class="tool {{ sel.measure }}" aria-pressed="{{ is.measure }}" onClick="{{ tool.measure }}"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" stroke-linejoin="miter"><path d="M3 8h18v8H3zM7.500 8v3M12 8v4M16.500 8v3"></path></svg>Measure</button>
+      <button class="tool {{ sel.crop }}" aria-pressed="{{ is.crop }}" onClick="{{ tool.crop }}"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" stroke-linejoin="miter"><path d="M7 2.500V17h14.500M2.500 7H17v14.500"></path></svg>Crop</button>
+    </div>
+  </section>
+
+  <section class="pane {{ on.room }}" aria-label="View in room">
+    <button class="sq" aria-label="Back to studio" onClick="{{ go.studio }}" style="position: absolute; left: 24px; top: 68px"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter"><path d="M14.500 5l-7 7 7 7"></path></svg></button>
+    <button class="sq" aria-label="Reset position" onClick="{{ home }}" style="position: absolute; right: 24px; top: 68px"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter"><path d="M5 12a7.500 7.500 0 107.500-7.500H8M11 1.500l-3.200 3 3.200 3"></path></svg></button>
+    <p role="status" style="position: absolute; left: 24px; right: 24px; bottom: 122px; margin: 0; font-size: 18px; line-height: 24px; font-weight: 600; opacity: {{ hintO }}; transition: opacity .5s">Drag to move. Use two fingers to rotate.</p>
+    <div role="group" aria-label="Rotate" style="position: absolute; left: 24px; right: 24px; bottom: 48px; display: flex; gap: 12px"><button class="line cap" onClick="{{ rotL }}" style="flex: 1 1 0">Rotate left</button><button class="line cap" onClick="{{ rotR }}" style="flex: 1 1 0">Rotate right</button></div>
+  </section>
+
+  <section class="pane {{ on.spaces }}" aria-label="Spaces">
+    <h1 class="cap" style="position: absolute; left: 24px; top: 68px; margin: 0; font-size: 22px; line-height: 44px; font-weight: 600; letter-spacing: 0.4px">Spaces</h1>
+    <button class="sq inv" aria-label="New scan" onClick="{{ go.choose }}" style="position: absolute; right: 24px; top: 68px"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" stroke-linejoin="miter"><path d="M12 5v14M5 12h14"></path></svg></button>
+    <div style="position: absolute; left: 24px; right: 24px; bottom: 112px; display: flex; flex-direction: column">
+      <h2 class="cap" style="margin: 0 0 14px; font-size: 44px; line-height: 44px; font-weight: 600; letter-spacing: -0.4px">Living room</h2>
+      <dl class="spec"><div><dt>Length</dt><dd>5.4 m</dd></div><div><dt>Width</dt><dd>4.2 m</dd></div><div><dt>Ceiling</dt><dd>2.4 m</dd></div></dl>
+      <div role="group" aria-label="Room view" style="display: flex; margin-top: 20px; border: 1px solid rgba(255,255,255,.34); background: rgba(0,0,0,.6)"><button class="seg {{ sel.model }}" aria-pressed="{{ is.model }}" onClick="{{ view3d }}">3D model</button><button class="seg {{ sel.plan }}" aria-pressed="{{ is.plan }}" onClick="{{ viewPlan }}">Floor plan</button></div>
+    </div>
+  </section>
+
+  <div class="pane {{ on.tabs }}">
+    <div class="bar" role="group" aria-label="Main sections">
+      <button class="tool {{ sel.library }}" aria-pressed="{{ is.library }}" onClick="{{ go.library }}"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.500l7.800 4.300L12 11.100 4.200 6.800zM3.300 8.400l7.800 4.300v8.700l-7.300-4a1 1 0 01-.5-.9zM20.700 8.400l-7.800 4.300v8.700l7.300-4a1 1 0 00.5-.9z"></path></svg>Library</button>
+      <button class="tool {{ sel.spaces }}" aria-pressed="{{ is.spaces }}" onClick="{{ go.spaces }}"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M5 3.500h14A1.500 1.500 0 0120.500 5v5.200h-17V5A1.500 1.500 0 015 3.500zM3.500 12h8.200v8.500H5A1.500 1.500 0 013.500 19zM13.500 12h7v7a1.500 1.500 0 01-1.500 1.500h-5.500z"></path></svg>Spaces</button>
+    </div>
+  </div>
+
+  <section class="pane slide {{ on.export }}" aria-label="Export">
+    <div ref="{{ sheetRef }}" class="sheet" style="position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 24px 44px; background: rgba(9,11,13,.94); border-top: 1px solid rgba(255,255,255,.4)">
+      <div class="grab" onPointerDown="{{ sheetDown }}" onPointerMove="{{ sheetMove }}" onPointerUp="{{ sheetUp }}" onPointerCancel="{{ sheetUp }}" style="display: flex; align-items: center; padding-bottom: 14px"><button class="sq" aria-label="Close" onClick="{{ go.studio }}"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter"><path d="M6 6l12 12M18 6L6 18"></path></svg></button><h1 class="cap" style="flex: 1 1 auto; margin: 0 44px 0 0; text-align: center; font-size: 19px; line-height: 44px; font-weight: 600; letter-spacing: 0.4px">Export</h1></div>
+      <div role="group" aria-label="File type" style="border-top: 1px solid rgba(255,255,255,.28); margin-bottom: 22px">
+        <sc-for list="{{ files }}" as="f" hint-placeholder-count="4"><button class="row {{ f.sel }}" aria-pressed="{{ f.on }}" onClick="{{ f.pick }}" style="min-height: 64px; border-bottom: 1px solid rgba(255,255,255,.28)"><span style="flex: 1 1 auto; display: flex; flex-direction: column"><span style="font-size: 20px; line-height: 24px; font-weight: 600">{{ f.name }}</span><span style="font-size: 16px; line-height: 20px; opacity: .84">{{ f.note }}</span></span><span style="font-size: 17px">{{ f.size }}</span></button></sc-for>
+      </div>
+      <button class="main cap" onClick="{{ share }}">{{ shareText }}</button>
+    </div>
+  </section>
+
+  <div ref="{{ alertRef }}" onKeyDown="{{ alertKey }}" class="pane {{ on.alert }}" style="background: rgba(0,0,0,.66)">
+    <div role="alertdialog" aria-modal="true" aria-labelledby="at" aria-describedby="am" style="position: absolute; left: 24px; right: 24px; top: 300px; padding: 24px; background: #0B0D0F; border: 1px solid rgba(255,255,255,.5)">
+      <h2 id="at" class="cap" style="margin: 0; font-size: 26px; line-height: 28px; font-weight: 600">{{ alert.title }}</h2>
+      <p id="am" style="margin: 10px 0 24px; font-size: 17px; line-height: 22px; color: #D5DADF; text-wrap: pretty">{{ alert.note }}</p>
+      <div style="display: flex; flex-direction: column; gap: 10px"><button class="line cap" onClick="{{ alert.keep }}">{{ alert.keepText }}</button><button class="line cap" onClick="{{ alert.go }}" style="color: #FF9A8F; border-color: #FF9A8F">{{ alert.goText }}</button></div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"start":{"editor":"enum","options":["launch","library","choose","scan","review","build","studio","room","spaces","export"],"default":"launch"},"$preview":{"width":402,"height":874}}'>
+const ITEMS = [
+  { name: 'Film camera', size: '13.8 × 7.7 × 3.4 cm', w: '13.8 cm', h: '7.7 cm', d: '3.4 cm' },
+  { name: 'Coffee carafe', size: '11.5 × 24.0 × 11.5 cm', w: '11.5 cm', h: '24.0 cm', d: '11.5 cm' },
+  { name: 'Speaker', size: '13.3 × 4.6 × 13.3 cm', w: '13.3 cm', h: '4.6 cm', d: '13.3 cm' }
+];
+const KINDS = [['camera', 'Object', 'Anything that fits on a table'], ['room', 'Room', 'Walls, furniture, and a floor plan'], ['chair', 'Large item', 'Furniture, bikes, and sculpture']];
+const FILES = [['USDZ', 'View in AR on iPhone and iPad', '14.2 MB'], ['GLB', 'Websites and games', '9.8 MB'], ['OBJ', 'Edit in most 3D apps', '28.4 MB'], ['STL', '3D printing, without colour', '18.6 MB']];
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { screen: props.start || 'launch', idx: 0, choice: 'camera', tool: 'light', finish: 'colour', plan: false, crop: 0, running: false, cover: 0, slow: false, limit: .92, pct: 0, file: 'USDZ', shared: false, ask: '', moved: false, done: false, locked: false };
+    this.lamp = [.74, .24]; this.r = {};
+    const ref = (k) => (el) => { this.r[k] = el; };
+    this.refs_ = { rootRef: ref('root'), glowRef: ref('glow'), cvRef: ref('cv'), lampRef: ref('lamp'), sheetRef: ref('sheet'), alertRef: ref('alert'), l0: ref('l0'), l1: ref('l1'), l2: ref('l2') };
+  }
+  componentDidMount() { this.boot(); }
+  componentWillUnmount() { this.gone = true; if (this.stage) this.stage.destroy(); }
+  boot() {
+    if (this.gone || this.stage) return;
+    if (!window.THREE || !window.ScanStage || !this.r.cv) { setTimeout(() => this.boot(), 60); return; }
+    this.stage = window.ScanStage.create(this.r.cv, {
+      cover: (v, slow) => { const c = Math.round(v * 100) / 100; if (c !== this.state.cover || slow !== this.state.slow) this.setState({ cover: c, slow }); },
+      locked: (v) => this.setState({ locked: v }),
+      scanned: () => { this.setState({ running: false }); setTimeout(() => { if (this.state.screen === 'scan') this.to('review'); }, 700); },
+      build: (v) => { const p = Math.round(v * 100); if (p !== this.state.pct) this.setState({ pct: p }); },
+      built: () => this.setState({ done: true, pct: 100 }),
+      frame: (f) => this.frame(f)
+    });
+    window.__scan = this;
+    this.sync();
+  }
+  sync() { const s = this.state; if (this.stage) this.stage.set({ screen: s.screen, idx: s.idx, choice: s.choice, tool: s.tool, finish: s.screen === 'room' || s.screen === 'studio' || s.screen === 'export' ? s.finish : 'colour', plan: s.plan, crop: s.screen === 'studio' || s.screen === 'export' || s.screen === 'room' ? s.crop / 100 : 0, light: this.lamp, running: s.running, limit: s.limit, hold: !!s.ask }); }
+  componentDidUpdate(p, was) {
+    this.sync();
+    const a = this.r.alert, ask = this.state.ask; if (!a || !was || was.ask === ask) return;
+    [...a.parentElement.children].forEach((el) => { if (el !== a) el.toggleAttribute('inert', !!ask); });
+    if (ask) { this.back = document.activeElement; setTimeout(() => { const b = a.querySelector('button'); if (b && this.state.ask) b.focus({ preventScroll: true }); }, 120); }
+    else if (this.back && this.back.isConnected) this.back.focus({ preventScroll: true });
+  }
+  frame(f) {
+    const { lamp, glow } = this.r, s = this.state.screen;
+    if (lamp) lamp.style.transform = 'translate(' + f.light[0] * 402 + 'px,' + f.light[1] * 874 + 'px)';
+    if (glow) { const st = s === 'studio'; glow.style.transform = 'translate(' + ((st ? f.light[0] : .62) * 402 - 201) + 'px,' + ((st ? f.light[1] : .34) * 874 - 218) + 'px)'; glow.style.opacity = s === 'launch' ? .12 : s === 'build' ? .4 : .9; }
+    if (this.state.tool === 'measure') f.labels.forEach((p, i) => { const el = this.r['l' + i]; if (!el) return; const w = el.offsetWidth, x = Math.max(12, Math.min(390 - w, p[0] - w / 2 + (i === 2 ? 22 : 0))); el.style.transform = 'translate(' + x + 'px,' + (p[1] + (i === 1 ? -16 : 14)) + 'px)'; });
+  }
+  to(screen, more) { if (screen === 'library' || screen === 'choose') more = Object.assign({ crop: 0, finish: 'colour' }, more); if (screen === 'build') more = Object.assign({ pct: 0, done: false }, more); if (screen === 'room') more = Object.assign({ moved: false }, more); this.setState(Object.assign({ screen, running: false, slow: false, shared: false, ask: '' }, more)); }
+  renderVals() {
+    const s = this.state, on = {}, sel = {}, go = {}, tool = {}, scr = s.screen;
+    ['launch', 'library', 'choose', 'scan', 'review', 'build', 'studio', 'room', 'spaces', 'export'].forEach((k) => { on[k] = scr === k ? 'on' : ''; sel[k] = scr === k ? 'sel' : ''; go[k] = () => this.to(k); });
+    ['light', 'material', 'measure', 'crop'].forEach((k) => { on[k] = scr === 'studio' && s.tool === k ? 'on' : ''; sel[k] = s.tool === k ? 'sel' : ''; tool[k] = () => this.setState({ tool: k }); });
+    on.alert = s.ask ? 'on' : ''; on.tabs = ['library', 'spaces'].includes(scr) ? 'on' : ''; on.scrim = scr === 'scan' || scr === 'room' ? 'on' : '';
+    sel.model = s.plan ? '' : 'sel'; sel.plan = s.plan ? 'sel' : '';
+    const local = (e) => { const b = this.r.root.getBoundingClientRect(), k = 402 / b.width; return [(e.clientX - b.left) * k, (e.clientY - b.top) * k]; };
+    const setLamp = (x, y) => { this.lamp = [Math.max(.1, Math.min(.9, x)), Math.max(.17, Math.min(.74, y))]; this.sync(); };
+    const full = s.limit >= 1, secs = Math.max(1, Math.ceil((100 - s.pct) / 12.5));
+    const is = {}; Object.keys(sel).forEach((k) => { is[k] = !!sel[k]; });
+    const ASK = {
+      scan: ['Discard This Scan?', 'You’ll lose what you’ve captured so far.', 'Keep Scanning', 'Discard', () => this.to('choose')],
+      review: ['Discard This Scan?', 'You’ll need to walk around the object again.', 'Keep Scan', 'Discard', () => this.to('choose')],
+      build: ['Stop Building?', 'Your scan is kept, but the model will start again from the beginning.', 'Keep Building', 'Stop', () => this.to('review')]
+    }[s.ask || this.lastAsk || 'scan'];
+    if (s.ask) this.lastAsk = s.ask;
+    const mid = (p) => Math.atan2(p[1][1] - p[0][1], p[1][0] - p[0][0]);
+    return Object.assign({}, this.refs_, {
+      alert: { title: ASK[0], note: ASK[1], keepText: ASK[2], goText: ASK[3], go: ASK[4], keep: () => this.setState({ ask: '' }) },
+      is, alertKey: (e) => { if (e.key === 'Escape') this.setState({ ask: '' }); },
+      sceneKey: (e) => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!d || !this.stage) return; e.preventDefault(); if (scr === 'library') this.setState({ idx: (s.idx + d + 3) % 3 }); else this.stage.spin(d * .5); },
+      leaveScan: () => s.cover > 0 ? this.setState({ ask: 'scan' }) : this.to('choose'), leaveReview: () => this.setState({ ask: 'review' }),
+      begun: scr === 'scan' && s.cover > 0 && s.cover < s.limit, warn: s.slow && s.running,
+      again: () => { if (this.stage) this.stage.cover(0); this.setState({ cover: 0, running: false, slow: false, limit: .92 }); },
+      kindTip: { camera: 'You’ll need good light and space to walk all the way around it.', room: 'Turn on the lights and clear a path along the walls.', chair: 'You’ll need good light and about a metre of space on every side.' }[s.choice],
+      buildTitle: s.done ? 'Your model is ready' : 'Building your model', buildBtn: s.done ? 'main' : 'line', buildLabel: s.done ? 'View model' : 'Cancel',
+      buildAct: () => s.done ? this.to('studio', { tool: 'light', finish: 'colour', crop: 0 }) : this.setState({ ask: 'build' }),
+      home: () => { if (this.stage) this.stage.home(); }, hintO: s.moved ? 0 : 1,
+      rotL: () => { if (this.stage) this.stage.spin(-1); }, rotR: () => { if (this.stage) this.stage.spin(1); },
+      sheetDown: (e) => { if (e.target.closest('button')) return; e.stopPropagation(); this.sy = local(e)[1]; try { e.currentTarget.setPointerCapture(e.pointerId); } catch (x) {} this.r.sheet.style.transition = 'none'; },
+      sheetMove: (e) => { if (this.sy == null) return; e.stopPropagation(); this.sd = Math.max(0, local(e)[1] - this.sy); this.r.sheet.style.setProperty('--drag', this.sd + 'px'); },
+      sheetUp: () => { if (this.sy == null) return; const d = this.sd || 0; this.sy = null; this.sd = 0; this.r.sheet.style.transition = ''; this.r.sheet.style.setProperty('--drag', '0px'); if (d > 90) this.to('studio'); },
+      on, sel, go, tool, item: ITEMS[s.idx], pct: s.pct, cropV: s.crop,
+      sceneLabel: (scr === 'spaces' ? '3D model of a living room' : '3D model of a ' + ITEMS[s.idx].name.toLowerCase()) + (scr === 'library' ? '. Left and right arrow keys change scan' : '. Left and right arrow keys turn it'),
+      dots: ITEMS.map((it, i) => ({ label: 'Show ' + it.name, w: i === s.idx ? '22px' : '7px', o: i === s.idx ? 1 : .3, on: i === s.idx, pick: () => this.setState({ idx: i }) })),
+      kinds: KINDS.map(([id, name, note]) => ({ name, note, on: s.choice === id, sel: s.choice === id ? 'sel' : '', tick: s.choice === id ? 1 : 0, pick: () => this.setState({ choice: id }) })),
+      finishes: [['colour', 'Colour'], ['clay', 'Clay'], ['wireframe', 'Wireframe'], ['glass', 'Glass']].map(([id, name]) => ({ name, on: s.finish === id, sel: s.finish === id ? 'sel' : '', pick: () => this.setState({ finish: id }) })),
+      files: FILES.map(([name, note, size]) => ({ name, note, size, on: s.file === name, sel: s.file === name ? 'sel' : '', pick: () => this.setState({ file: name, shared: false }) })),
+      share: () => this.setState({ shared: true }), shareText: s.shared ? s.file + ' is ready to send' : 'Share ' + s.file,
+      startScan: () => { if (this.stage) this.stage.cover(0); this.to('scan', { cover: 0, limit: .92, idx: 0, locked: false }); },
+      shutter: () => { if (s.locked && s.cover < s.limit) this.setState({ running: !s.running }); },
+      shutterLabel: s.running ? 'Pause' : s.cover > 0 ? 'Continue' : 'Start scan', scanBtn: s.running || s.cover >= s.limit ? 'line' : 'main', scanOff: !s.locked || s.cover >= s.limit,
+      live: { cov: Math.round(s.cover * 100) + '%', ang: Math.round(s.cover * 360) + '°' },
+      scanTone: s.slow && s.running ? '#FFB829' : '#FFFFFF',
+      scanTitle: s.cover >= s.limit ? 'Capture complete' : !s.locked ? 'Tracing the outline' : !s.running ? (s.cover > 0 ? 'Paused' : 'Locked on') : s.slow ? 'Try moving your phone more slowly' : 'Move slowly to the left',
+      scanNote: s.cover >= s.limit ? 'Checking your scan.' : !s.locked ? 'Hold your phone steady.' : !s.running ? (s.cover > 0 ? 'Continue from the bright mark on the ring.' : 'Only the outlined object will be scanned. Tap another to switch.') : s.slow ? 'The outline is slipping.' : 'Keep the outline tight around the object.',
+      rev: full ? { title: 'Every side captured', note: 'Your scan is ready to become a model.', main: 'Build model', act: go.build, gaps: false } : { title: 'Almost complete', note: 'Two small gaps on the front may look blurry.', main: 'Fill the gaps', act: () => this.to('scan', { limit: 1, running: true }), gaps: true },
+      left: s.done ? 'Saved to your library' : 'About ' + secs + (secs === 1 ? ' second left' : ' seconds left'),
+      setCrop: (e) => this.setState({ crop: Number(e.target.value) }), view3d: () => this.setState({ plan: false }), viewPlan: () => this.setState({ plan: true }),
+      down: (e) => { if (e.target.closest && e.target.closest('button,input,label')) return; const p = local(e); this.tapAt = p; this.pts = this.pts || {}; this.pts[e.pointerId] = p; if (Object.keys(this.pts).length === 2) { this.tw = mid(Object.values(this.pts)); if (this.stage) this.stage.up(p[0]); } else if (this.stage) this.stage.down(p[0], p[1]); try { e.currentTarget.setPointerCapture(e.pointerId); } catch (x) {} },
+      move: (e) => { if (!this.stage) return; const p = local(e); if (e.pointerType === 'mouse') this.stage.tilt(p[0] / 201 - 1, p[1] / 437 - 1); if (this.pts && this.pts[e.pointerId]) { this.pts[e.pointerId] = p; if (scr === 'room' && !s.moved) this.setState({ moved: true }); const v = Object.values(this.pts); if (v.length === 2) { const a = mid(v); let d = a - this.tw; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; this.tw = a; this.stage.turn(-d); return; } } this.stage.move(p[0], p[1]); },
+      up: (e) => { if (this.pts) delete this.pts[e.pointerId]; if (!this.stage) return; const u = local(e), d = this.stage.up(u[0]); if (scr === 'scan' && s.cover === 0 && !s.running && this.tapAt && Math.hypot(u[0] - this.tapAt[0], u[1] - this.tapAt[1]) < 12) { const k = this.stage.pick(u[0], u[1]); if (k >= 0 && k !== s.idx) this.setState({ idx: k, locked: false }); } if (d) this.setState({ idx: (this.state.idx + d + 3) % 3 }); },
+      lampDown: (e) => { e.stopPropagation(); this.ld = true; try { e.currentTarget.setPointerCapture(e.pointerId); } catch (x) {} },
+      lampMove: (e) => { if (!this.ld) return; e.stopPropagation(); const p = local(e); setLamp(p[0] / 402, p[1] / 874); },
+      lampUp: () => { this.ld = false; },
+      lampKey: (e) => { const d = { ArrowLeft: [-.05, 0], ArrowRight: [.05, 0], ArrowUp: [0, -.03], ArrowDown: [0, .03] }[e.key]; if (d) { e.preventDefault(); setLamp(this.lamp[0] + d[0], this.lamp[1] + d[1]); } }
+    });
+  }
+}
+</script>
+</body>
+</html>
