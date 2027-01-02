@@ -59,13 +59,13 @@ jobs:
             -derivedDataPath build test 2>&1 | tee test.log
       - name: Pictures
         run: |
-          mkdir screens
+          mkdir shots
           xcrun simctl install "$PHONE" build/Build/Products/Debug-iphonesimulator/KScan.app
           shoot() {
             for name in welcome library newscan tips settings; do
               xcrun simctl launch --terminate-running-process "$PHONE" com.scanapp.kscan -screen "$name"
               sleep 4
-              xcrun simctl io "$PHONE" screenshot "screens/$name$1.png"
+              xcrun simctl io "$PHONE" screenshot "shots/$name$1.png"
             done
           }
           shoot ""
@@ -80,5 +80,5 @@ jobs:
           name: checks
           if-no-files-found: warn
           path: |
-            screens
+            shots
             test.log
