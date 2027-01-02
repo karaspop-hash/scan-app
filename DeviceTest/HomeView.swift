@@ -4,7 +4,7 @@ import RealityKit
 import RoomPlan
 import SwiftUI
 
-// Deliberately plain: this app answers questions. The approved design starts in Phase 1.
+// Deliberately plain: this app answers questions. The real app gets its own design.
 struct HomeView: View {
     @ObservedObject private var log = TestLog.shared
     @State private var active: TestID?

@@ -1,0 +1,582 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>K Scan</title>
+<script src="./support.js"></script>
+<script src="./three.min.js"></script>
+<script src="./stage.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+@property --tint{syntax:'<color>';inherits:true;initial-value:#ff7a4d}
+@property --tint2{syntax:'<color>';inherits:true;initial-value:#2ee6c8}
+a{color:#fff}a:hover{color:#fff}
+.scan{--tint:#ff7a4d;--tint2:#2ee6c8;transition:--tint .55s ease,--tint2 .55s ease;--x:#ff8b7a;--y:#5fe3a1;--z:#56dde8;--out:cubic-bezier(.23,1,.32,1);--glide:cubic-bezier(.32,.72,0,1)}
+.pane{position:absolute;inset:0;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .22s var(--out),visibility 0s .22s}
+.pane.on{opacity:1;visibility:visible;transition:opacity .36s var(--out)}
+.pane.flow{opacity:1;transition:visibility 0s .44s}.pane.flow.on{transition:visibility 0s}
+.pane.over{opacity:1;background-color:rgba(0,0,0,0);transition:background-color .3s ease,visibility 0s .5s}.pane.over.on{background-color:rgba(0,0,0,.5);transition:background-color .3s ease}.pane.over.none.on{background-color:rgba(0,0,0,0)}.pane.over.dim.on{background-color:rgba(0,0,0,.25)}
+.veil{position:absolute;inset:0;pointer-events:none}
+.pill{position:absolute;left:0;top:0;opacity:0;pointer-events:none;transition:transform .42s var(--glide)}.scan .segs,.scan .opts{position:relative}.scan .tool,.scan .seg,.scan .row{position:relative}
+.bar .pill{background:color-mix(in srgb,var(--tint) 30%,transparent);border-radius:29px}.kit .pill{background:var(--tint);border-radius:16px}.segs .pill{background:var(--tint);border-radius:22px}.opts .pill{background:var(--tint);border-radius:20px}
+.scan .pl .tool.sel,.scan .pl .seg.sel,.scan .pl .row.sel,.scan .kit.pl .tool.sel svg{background:none}.scan .kit .tool svg{transition:color .16s ease}.scan .kit.pl .tool.sel svg{transition:color .16s ease .16s}
+.pane.on button,.pane.on input,.pane.on .grab{pointer-events:auto}
+.scan button{font:inherit;color:inherit;border:0;border-radius:0;background:none;padding:0;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background-color .24s ease,color .24s ease,opacity .2s ease}
+.scan button:active{opacity:.6;transition:none}.scan .sq:active,.scan .main:active,.scan .line:active{opacity:1;transform:scale(1.05);filter:brightness(1.25)}.scan .main:active{transform:scale(1.02);filter:brightness(.88)}.scan .line:active{transform:scale(1.02)}.scan button[disabled]{opacity:.45;cursor:default}
+.scan button:focus-visible,.scan input:focus-visible,.scan canvas:focus-visible{outline:3px solid #7FEAFF;outline-offset:3px}.scan canvas:focus-visible{outline-offset:-5px}
+.scan h1,.scan h2{font-family:-apple-system,"SF Pro","Segoe UI Variable Display","Segoe UI",system-ui,sans-serif}
+.scan .main,.scan .line{height:54px;width:100%;flex-shrink:0;border-radius:27px;font-size:17px;line-height:22px;font-weight:600;text-align:center;transition:transform .3s var(--out),filter .2s,background-color .3s ease,color .3s ease,opacity .3s ease}
+.scan .main{background:var(--tint);color:#000;box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 8px 28px rgba(0,0,0,.28)}
+.scan .glass,.scan .line,.scan .sq{background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.05)),rgba(38,43,49,.36);-webkit-backdrop-filter:blur(7px) saturate(1.8);backdrop-filter:blur(7px) saturate(1.8);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.2),inset 1px 1.500px 1px -.5px rgba(255,255,255,.6),inset -1px -1.500px 1px -.5px rgba(255,255,255,.3),0 8px 28px rgba(0,0,0,.28)}
+.scan .sq{width:44px;height:44px;flex-shrink:0;border-radius:22px;display:flex;align-items:center;justify-content:center;transition:transform .3s cubic-bezier(.2,.9,.25,1),filter .2s}.scan .sq.inv{background:var(--tint);color:#000}.scan .grp{border-radius:22px}
+.scan .grp .sq,.scan .sheet .sq,.scan .sheet .line,.scan .dlg .line{background:none;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none}.scan .sheet .sq,.scan .sheet .line,.scan .dlg .line{background:rgba(255,255,255,.14)}
+.scan .bar{position:absolute;left:24px;right:24px;bottom:22px;height:66px;padding:4px;box-sizing:border-box;display:flex;border-radius:33px}
+.scan .tool{flex:1 1 0;min-width:0;height:58px;border-radius:29px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:13px;line-height:15px;font-weight:600;color:#D5DADF}.scan .tool.sel{background:color-mix(in srgb,var(--tint) 30%,transparent);color:#fff}.scan .bar:not(.kit) .tool.sel svg{color:var(--tint)}
+.scan .segs{display:flex;padding:3px;box-sizing:border-box;border-radius:25px}.scan .seg{flex:1 1 0;min-width:0;height:44px;border-radius:22px;font-size:15px;font-weight:600;text-align:center}.scan .seg.sel{background:var(--tint);color:#000}
+.scan .row{display:flex;align-items:center;width:100%;padding:8px 16px;border-radius:20px;box-sizing:border-box}.scan .row.sel{background:var(--tint);color:#000}
+.scan .spec{margin:0;display:flex;border-top:1px solid rgba(255,255,255,.34)}.scan .spec div{flex:1 1 0;padding-top:9px}.scan .spec dt{font-size:14px;line-height:17px;font-weight:600;color:var(--x)}.scan .spec div:nth-child(2) dt{color:var(--y)}.scan .spec div:nth-child(3) dt{color:var(--z)}.scan .spec.rm div:nth-child(2) dt{color:var(--z)}.scan .spec.rm div:nth-child(3) dt{color:var(--y)}.scan .spec dd{margin:1px 0 0;font-size:24px;line-height:28px;font-weight:500}
+.scan .tag{position:absolute;left:0;top:0;padding:3px 10px;border-radius:14px;background:var(--x);color:#000;font-size:15px;line-height:22px;font-weight:600;white-space:nowrap}
+.scan .tag+.tag{background:var(--y)}.scan .tag+.tag+.tag{background:var(--z)}
+.scan .sheet,.scan .dlg{border-radius:36px;background-color:rgba(24,28,32,.72);-webkit-backdrop-filter:blur(28px) saturate(1.8);backdrop-filter:blur(28px) saturate(1.8)}.scan .sheet{transform:translateY(calc(100% + 20px));transition:transform .5s var(--glide);touch-action:none}.pane.on .sheet{transform:translateY(var(--drag,0px))}
+.scan .rows{border-top:1px solid rgba(255,255,255,.18)}.scan .item{position:relative;overflow:hidden;border-bottom:1px solid rgba(255,255,255,.18);touch-action:pan-y}.scan .face{position:relative;display:flex;align-items:center;min-height:84px;background:#000;transition:transform .32s cubic-bezier(.2,.9,.25,1)}.scan .under{position:absolute;right:0;top:14px;bottom:14px;width:86px;border-radius:28px;background:#FF8578;color:#000;font-size:17px;font-weight:600;text-align:center}
+.pane.on.hit{pointer-events:auto}.scan .pop{position:absolute;right:24px;width:236px;padding:6px;box-sizing:border-box;border-radius:30px;background-color:rgba(28,32,37,.66);-webkit-backdrop-filter:blur(24px) saturate(1.8);backdrop-filter:blur(24px) saturate(1.8);transform-origin:100% 0;opacity:0;transform:scale(.9);transition:transform .16s var(--out),opacity .14s ease}.pane.on .pop{opacity:1;transform:none;transition:transform .26s var(--out),opacity .16s ease}.scan .dlg{opacity:0;transform:scale(.96);transition:transform .18s var(--out),opacity .16s ease}.pane.on .dlg{opacity:1;transform:none;transition:transform .32s var(--out),opacity .2s ease}.scan .pop button{display:flex;align-items:center;justify-content:space-between;width:100%;height:48px;padding:0 16px;border-radius:24px;font-size:17px;font-weight:400}.scan .pop button:active{opacity:1;background:rgba(255,255,255,.16)}
+.scan .kit .tool.sel{background:none}.scan .kit .tool svg{padding:5px;border-radius:16px}.scan .kit .tool.sel svg{background:var(--tint);color:#000}
+.scan .slide{-webkit-appearance:none;appearance:none;background:none;margin:0}.scan .slide::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:rgba(255,255,255,.34)}.scan .slide::-webkit-slider-thumb{-webkit-appearance:none;width:38px;height:24px;margin-top:-9px;border-radius:12px;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+.scan .switch{width:60px;height:34px;padding:3px;border:1px solid rgba(255,255,255,.62);border-radius:17px;box-sizing:border-box}.scan .switch{position:relative}.scan .switch::after{content:"";position:absolute;inset:-7px}.scan .switch i{display:block;width:26px;height:26px;border-radius:13px;background:#fff;transition:transform .2s cubic-bezier(.2,.9,.25,1)}.scan .switch[aria-checked=true]{background:var(--tint);border-color:var(--tint)}.scan .switch[aria-checked=true] i{background:#000;transform:translateX(26px)}
+.scan .face .open{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:14px;height:84px}.scan .face img{width:84px;height:64px;object-fit:contain;flex-shrink:0;border-radius:14px}.scan .clip{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.scan .bare{width:44px;height:44px;display:flex;align-items:center;justify-content:flex-end;flex-shrink:0}
+.scan .field{display:block;width:100%;height:48px;box-sizing:border-box;border:0;border-radius:24px;color:#fff;font:400 17px/22px -apple-system,'SF Pro','Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;padding:0 14px;-webkit-appearance:none;appearance:none}.scan .field::placeholder{color:#D5DADF;opacity:1}.scan .dlg .field{background:rgba(0,0,0,.4);box-shadow:inset 0 0 0 1px rgba(255,255,255,.5)}
+.scan .set{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:76px;border-bottom:1px solid rgba(255,255,255,.18);font-size:20px;line-height:24px;font-weight:600}.scan .pair{width:176px;background:rgba(255,255,255,.14)}
+.scan .act{display:flex;align-items:center;width:100%;height:64px;border-bottom:1px solid rgba(255,255,255,.18);font-size:20px;font-weight:600}
+.scan .face .open{height:auto;padding:12px 0}.scan .face img{width:124px;height:96px;object-fit:cover;border-radius:18px;background:radial-gradient(circle at 12% 88%,color-mix(in srgb,var(--own) 46%,transparent),transparent 62%),radial-gradient(circle at 92% 20%,color-mix(in srgb,var(--own2) 34%,transparent),transparent 58%),#0b0c0d}.scan img[data-i="0"]{--own:#ff7a4d;--own2:#2ee6c8}.scan img[data-i="1"]{--own:#ffc247;--own2:#ff5c7a}.scan img[data-i="2"]{--own:#4fe88f;--own2:#ffb52e}
+.foot{position:absolute;left:0;right:0;bottom:0;height:190px;pointer-events:none;opacity:.62;background:radial-gradient(62% 78% at 14% 104%,color-mix(in srgb,var(--tint) 62%,transparent),transparent),radial-gradient(62% 78% at 88% 104%,color-mix(in srgb,var(--tint2) 52%,transparent),transparent)}
+.big .txt{zoom:1.28}.big section>.txt:not(.sheet){left:18.75px!important;right:18.75px!important}.big .low{top:146px!important}.big .rows.txt{top:104px!important}.big .txt h1,.big .txt h2{zoom:.84}.big .pop{zoom:1.2}.big p{white-space:normal!important}.big .spec{flex-direction:column;padding-bottom:6px}.big .spec div{display:flex;justify-content:space-between;align-items:baseline;padding-top:4px}.big .face .open{flex-direction:column;align-items:flex-start;gap:8px}.big .meta{height:auto!important;flex-wrap:wrap}.big .row{min-height:60px!important}.big .set{flex-wrap:wrap;gap:8px;padding:14px 0;box-sizing:border-box}
+.scan .rl{position:absolute;left:0;top:0;padding:2px 10px;border-radius:13px;background:rgba(8,10,12,.72);font-size:15px;line-height:22px;font-weight:600;white-space:nowrap;opacity:0;transition:opacity .25s}
+@media (prefers-reduced-motion:reduce){.scan{transition:none}.scan .sheet,.scan .face,.scan .switch i,.pill{transition:none}.scan .pop,.scan .dlg{transform:none}.scan .sq:active,.scan .main:active,.scan .line:active{transform:none}}
+@media (prefers-reduced-transparency:reduce){.scan .glass,.scan .line,.scan .sq:not(.inv){background:#22272C;-webkit-backdrop-filter:none;backdrop-filter:none}.scan .grp .sq{background:none}}
+@media (prefers-contrast:more){.scan .glass,.scan .line,.scan .sq:not(.inv){background:#000;box-shadow:inset 0 0 0 1px #fff}.scan .grp .sq{background:none;box-shadow:none}.scan p,.scan dt{color:#fff!important}}
+</style>
+</helmet>
+<div class="scan {{ big }}" ref="{{ rootRef }}" onPointerDown="{{ down }}" onPointerMove="{{ move }}" onPointerUp="{{ up }}" onPointerCancel="{{ up }}" style="position: relative; width: 402px; height: 874px; overflow: clip; background-color: #000000; color: #FFFFFF; font-family: -apple-system, 'SF Pro', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; font-variant-numeric: tabular-nums; touch-action: none; user-select: none; -webkit-user-select: none">
+  <div ref="{{ glowRef }}" aria-hidden="true" style="position: absolute; left: -402px; top: -437px; width: 1206px; height: 1311px; background: radial-gradient(26% 20% at 41% 50%, color-mix(in srgb, var(--tint) 23%, transparent), transparent), radial-gradient(26% 20% at 60% 47%, color-mix(in srgb, var(--tint2) 20%, transparent), transparent); pointer-events: none; transition: opacity .8s ease"></div>
+  <div class="foot" aria-hidden="true"></div>
+  <canvas ref="{{ cvRef }}" role="application" tabindex="0" onKeyDown="{{ sceneKey }}" aria-label="{{ sceneLabel }}" style="position: absolute; left: 0; top: 0; width: 402px; height: 874px; display: block; pointer-events: none; opacity: {{ sceneO }}; filter: {{ sceneF }}; transition: {{ sceneT }}"></canvas><canvas ref="{{ disRef }}" aria-hidden="true" style="position: absolute; left: 0; top: 0; width: 402px; height: 874px; pointer-events: none; opacity: 0"></canvas>
+  <div aria-hidden="true" class="pane {{ on.scrim }}" style="background: linear-gradient(180deg, rgba(0,0,0,.72), rgba(0,0,0,0) 20%, rgba(0,0,0,0) 60%, rgba(0,0,0,.9) 77%)"></div>
+
+  <section class="pane flow {{ on.launch }}" aria-label="Welcome">
+    <div class="cap" style="position: absolute; left: 24px; top: 68px; display: flex; align-items: center; gap: 12px; font-size: 22px; line-height: 28px; font-weight: 700"><img src="/*ICON*/" alt="" width="44" height="44" style="display: block; border-radius: 22.5%">K Scan</div>
+    <div class="txt" style="position: absolute; left: 24px; right: 24px; bottom: 44px; display: flex; flex-direction: column">
+      <h1 class="cap" style="margin: 0; font-size: 52px; line-height: 56px; font-weight: 700; letter-spacing: -0.8px">Hold<br>anything,<br>forever.</h1>
+      <p style="margin: 18px 0 30px; text-wrap: balance; font-size: 19px; line-height: 25px; color: #C3CAD1">Walk around it. Keep it in 3D, at its true size.</p>
+      <button class="main cap" onClick="{{ go.choose }}">Start scanning</button>
+    </div>
+  </section>
+
+  <section class="pane flow {{ on.empty }}" aria-label="Library, empty">
+    <h1 class="cap" style="position: absolute; left: 24px; top: 68px; margin: 0; font-size: 34px; line-height: 44px; font-weight: 700; letter-spacing: -0.2px">Library</h1>
+    <div class="txt" style="position: absolute; left: 24px; right: 24px; bottom: 112px"><h2 class="cap" style="margin: 0 0 10px; font-size: 40px; line-height: 44px; font-weight: 700; letter-spacing: -0.4px">No scans yet</h2><p style="margin: 0 0 24px; font-size: 18px; line-height: 24px; color: #C3CAD1">Scan something on a table to get started.</p><button class="main cap" onClick="{{ go.choose }}">New scan</button></div>
+  </section>
+
+  <section class="pane flow {{ on.library }}" aria-label="Library">
+    <h1 class="cap" style="position: absolute; left: 24px; top: 68px; margin: 0; font-size: 34px; line-height: 44px; font-weight: 700; letter-spacing: -0.2px">Library</h1>
+    <div style="position: absolute; right: 24px; top: 68px; display: flex; gap: 10px"><button class="sq" aria-label="All scans" onClick="{{ go.list }}"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.500h16M4 12h16M4 17.500h16"></path></svg></button><button class="sq inv" aria-label="New scan" onClick="{{ go.choose }}"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"></path></svg></button></div>
+    <div class="txt" style="position: absolute; left: 24px; right: 24px; bottom: 100px; display: flex; flex-direction: column">
+      <h2 data-swap="1" class="cap" style="margin: 0 0 14px; font-size: 40px; line-height: 44px; font-weight: 700; letter-spacing: -0.4px">{{ item.name }}</h2>
+      <dl class="spec"><div><dt>Width</dt><dd data-swap="n">{{ item.w }}</dd></div><div><dt>Height</dt><dd data-swap="n">{{ item.h }}</dd></div><div><dt>Depth</dt><dd data-swap="n">{{ item.d }}</dd></div></dl>
+      <div role="group" aria-label="Choose a scan" style="display: flex; gap: 6px; margin: 2px 0">
+        <sc-for list="{{ dots }}" as="d" hint-placeholder-count="3"><button aria-label="{{ d.label }}" aria-pressed="{{ d.on }}" onClick="{{ d.pick }}" style="flex: 1 1 0; height: 44px; display: flex; align-items: center"><span style="width: 100%; height: 3px; border-radius: 2px; background: var(--tint); opacity: {{ d.o }}; transition: opacity .35s"></span></button></sc-for>
+      </div>
+      <button class="line cap" onClick="{{ go.studio }}">Open model</button>
+    </div>
+  </section>
+
+  <section class="pane flow {{ on.choose }}" aria-label="New scan">
+    <button class="sq" aria-label="Close" onClick="{{ go.library }}" style="position: absolute; left: 24px; top: 68px"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+    <h1 class="cap" style="position: absolute; left: 84px; right: 84px; top: 68px; margin: 0; text-align: center; font-size: 17px; line-height: 44px; font-weight: 600; letter-spacing: 0">New scan</h1>
+    <button class="sq" aria-label="Scanning tips" onClick="{{ openTips }}" style="position: absolute; right: 24px; top: 68px"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.500 9a3.500 3.500 0 117 0c0 2.500-3.500 2.500-3.500 5M12 18v.2"></path></svg></button>
+    <div class="txt" style="position: absolute; left: 24px; right: 24px; bottom: 44px; display: flex; flex-direction: column">
+      <div role="group" aria-label="What are you scanning?" class="opts"><i class="pill" aria-hidden="true"></i>
+        <sc-for list="{{ kinds }}" as="k" hint-placeholder-count="3">
+          <button class="row {{ k.sel }}" aria-pressed="{{ k.on }}" onClick="{{ k.pick }}" style="min-height: 68px">
+            <span style="flex: 1 1 auto; display: flex; flex-direction: column"><span class="cap" style="font-size: 20px; line-height: 24px; font-weight: 600">{{ k.name }}</span><span style="font-size: 16px; line-height: 20px; opacity: .84">{{ k.note }}</span></span>
+            <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" style="opacity: {{ k.tick }}"><path d="M5 12.500l4.600 4.600L19 7.500"></path></svg>
+          </button>
+        </sc-for>
+      </div>
+      <p data-swap="1" style="margin: 16px 0 22px; font-size: 16px; line-height: 21px; color: #C3CAD1">{{ kindTip }}</p>
+      <button class="main cap" onClick="{{ next }}">Continue</button>
+    </div>
+  </section>
+
+  <section class="pane flow {{ on.scan }}" aria-label="Scanning">
+    <span ref="{{ s0 }}" class="tag" style="opacity: 0">{{ live.w }}</span><span ref="{{ s1 }}" class="tag" style="opacity: 0">{{ live.h }}</span><span ref="{{ s2 }}" class="tag" style="opacity: 0">{{ live.d }}</span>
+    <button class="sq" aria-label="Close" onClick="{{ leaveScan }}" style="position: absolute; left: 24px; top: 68px"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+    <sc-if value="{{ begun }}" hint-placeholder-val="{{ false }}"><button class="sq" aria-label="Start over" onClick="{{ again }}" style="position: absolute; right: 24px; top: 68px"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12a7.500 7.500 0 107.500-7.500H8M11 1.500l-3.200 3 3.200 3"></path></svg></button></sc-if>
+    <div class="txt" style="position: absolute; left: 24px; right: 24px; bottom: 44px; display: flex; flex-direction: column">
+      <div role="status">
+        <p data-swap="1" class="cap" style="margin: 0; display: flex; align-items: center; gap: 10px; font-size: 28px; line-height: 34px; font-weight: 700; letter-spacing: -0.2px; white-space: nowrap; color: {{ scanTone }}; transition: color .3s"><sc-if value="{{ warn }}"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#FFB829" stroke-width="2.2" stroke-linejoin="round"><path d="M12 3.500L22 20.500H2zM12 10v4.500M12 16.600v1.600"></path></svg></sc-if><sc-if value="{{ lockedOn }}"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#37F5C4" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.500"></circle><path d="M7.800 12.300l2.900 2.900 5.600-6"></path></svg></sc-if>{{ scanTitle }}</p>
+        <p data-swap="1" style="margin: 4px 0 0; font-size: 17px; line-height: 22px; color: #D5DADF">{{ scanNote }}</p>
+      </div>
+      <sc-if value="{{ denied }}"><ol class="rows" style="list-style: none; margin: 18px 0 0; padding: 0"><sc-for list="{{ steps }}" as="t"><li style="display: flex; gap: 14px; padding: 13px 0; border-bottom: 1px solid rgba(255,255,255,.18); font-size: 17px; line-height: 22px"><span style="width: 12px; font-weight: 700">{{ t.n }}</span>{{ t.name }}</li></sc-for></ol></sc-if>
+      <div class="meta" style="display: flex; justify-content: space-between; height: 24px; margin-top: 14px; font-size: 18px; line-height: 24px; font-weight: 500"><span>{{ live.cov }}</span><span>{{ live.dist }}</span></div>
+      <button class="{{ scanBtn }} cap" disabled="{{ scanOff }}" onClick="{{ shutter }}" style="margin-top: 14px">{{ shutterLabel }}</button>
+      <sc-if value="{{ alt.show }}" hint-placeholder-val="{{ false }}"><button class="line cap" onClick="{{ alt.act }}" style="margin-top: 10px">{{ alt.label }}</button></sc-if>
+    </div>
+  </section>
+
+  <section class="pane flow {{ on.flip }}" aria-label="Turn it over"><div class="veil" aria-hidden="true" style="background: linear-gradient(180deg, rgba(0,0,0,.6), rgba(0,0,0,0) 20%, rgba(0,0,0,0) 52%, rgba(0,0,0,.92) 70%)"></div>
+    <button class="sq" aria-label="Close" onClick="{{ leaveScan }}" style="position: absolute; left: 24px; top: 68px"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+    <div class="txt" style="position: absolute; left: 24px; right: 24px; bottom: 44px; display: flex; flex-direction: column; gap: 10px">
+      <h1 style="margin: 0; font-size: 34px; line-height: 41px; font-weight: 700; letter-spacing: -0.4px">{{ turn.title }}</h1>
+      <p style="margin: 0 0 20px; font-size: 18px; line-height: 24px; color: #C3CAD1; text-wrap: pretty">{{ turn.note }}</p>
+      <button class="main" onClick="{{ turn.go }}">{{ turn.main }}</button>
+      <button class="line" onClick="{{ turn.skip }}">Skip the bottom</button>
+    </div>
+  </section>
+
+  <section class="pane flow {{ on.rscan }}" aria-label="Scanning a room"><div class="veil" aria-hidden="true" style="background: linear-gradient(180deg, rgba(0,0,0,.6), rgba(0,0,0,0) 20%, rgba(0,0,0,0) 56%, rgba(0,0,0,.92) 76%)"></div>
+    <span ref="{{ r0 }}" class="rl">TV</span><span ref="{{ r1 }}" class="rl">Table</span><span ref="{{ r2 }}" class="rl">Sofa</span><span ref="{{ r3 }}" class="rl">Window</span><span ref="{{ r4 }}" class="rl">Chair</span><span ref="{{ r5 }}" class="rl">Door</span>
+    <button class="sq" aria-label="Close" onClick="{{ leaveRoom }}" style="position: absolute; left: 24px; top: 68px"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+    <svg role="img" aria-label="Floor plan so far" width="104" height="84" viewBox="-54 -42 108 84" fill="none" style="position: absolute; right: 24px; top: 68px; overflow: visible"><rect x="-50" y="-38" width="100" height="76" stroke="#FFFFFF" stroke-opacity=".28" stroke-width="1.500"></rect><path d="M-50 38V-38H50V38H-50" pathLength="100" stroke="#FFFFFF" stroke-width="3.500" stroke-linejoin="round" stroke-dasharray="{{ planDash }} 200"></path><sc-for list="{{ plan }}" as="q"><rect x="{{ q.x }}" y="{{ q.y }}" width="{{ q.w }}" height="{{ q.h }}" rx="2" fill="#35E0D0" fill-opacity="{{ q.o }}" style="transition: fill-opacity .45s ease"></rect></sc-for><g transform="{{ planTurn }}"><path d="M0 0L-9 -24H9Z" fill="#37F5C4" fill-opacity=".45"></path><circle r="4" fill="#37F5C4"></circle></g></svg>
+    <div class="txt" style="position: absolute; left: 24px; right: 24px; bottom: 44px; display: flex; flex-direction: column">
+      <div role="status"><p data-swap="1" style="margin: 0; font-size: 28px; line-height: 34px; font-weight: 700; letter-spacing: -0.2px">{{ rs.title }}</p><p data-swap="1" style="margin: 4px 0 0; font-size: 17px; line-height: 22px; color: #D5DADF">{{ rs.note }}</p></div>
+      <div class="meta" style="height: 24px; margin-top: 14px; font-size: 18px; line-height: 24px; font-weight: 500">{{ rs.found }}</div>
+      <button class="{{ rs.btn }}" disabled="{{ rs.off }}" onClick="{{ rs.act }}" style="margin-top: 14px">{{ rs.label }}</button>
+    </div>
+  </section>
+
+  <section class="pane flow {{ on.rdone }}" aria-label="Room review">
+    <button class="sq" aria-label="Close" onClick="{{ leaveRoom }}" style="position: absolute; left: 24px; top: 68px"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+    <div class="txt" style="position: absolute; left: 24px; right: 24px; bottom: 44px; display: flex; flex-direction: column; gap: 10px">
+      <h1 style="margin: 0; font-size: 34px; line-height: 41px; font-weight: 700; letter-spacing: -0.4px">Room captured</h1>
+      <p style="margin: 0 0 10px; font-size: 18px; line-height: 24px; color: #C3CAD1">Found 4 walls and 6 items.</p>
+      <dl class="spec rm" style="margin-bottom: 16px"><div><dt>Length</dt><dd data-swap="n">{{ space.l }}</dd></div><div><dt>Width</dt><dd data-swap="n">{{ space.w }}</dd></div><div><dt>Ceiling</dt><dd data-swap="n">{{ space.c }}</dd></div></dl>
+      <button class="main" onClick="{{ go.spaces }}">Save room</button>
+      <button class="line" onClick="{{ roomAgain }}">Scan again</button>
+    </div>
+  </section>
+
+  <section class="pane flow {{ on.review }}" aria-label="Scan review">
+    <button class="sq" aria-label="Close" onClick="{{ leaveReview }}" style="position: absolute; left: 24px; top: 68px"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+    <div class="txt" style="position: absolute; left: 24px; right: 24px; bottom: 44px; display: flex; flex-direction: column; gap: 10px">
+      <h1 class="cap" style="margin: 0; font-size: 34px; line-height: 41px; font-weight: 700; letter-spacing: -0.4px">{{ rev.title }}</h1>
+      <p style="margin: 0 0 20px; font-size: 18px; line-height: 24px; color: #C3CAD1; text-wrap: pretty">{{ rev.note }}</p>
+      <button class="main cap" onClick="{{ rev.act }}">{{ rev.main }}</button>
+      <sc-if value="{{ rev.gaps }}" hint-placeholder-val="{{ true }}"><button class="line cap" onClick="{{ go.build }}">{{ rev.skip }}</button></sc-if>
+    </div>
+  </section>
+
+  <section class="pane flow {{ on.build }}" aria-label="Building"><div class="veil" aria-hidden="true" style="background: linear-gradient(180deg, rgba(0,0,0,0) 48%, rgba(0,0,0,.94) 64%)"></div>
+    <span ref="{{ b0 }}" class="tag">{{ item.w }}</span><span ref="{{ b1 }}" class="tag">{{ item.h }}</span><span ref="{{ b2 }}" class="tag">{{ item.d }}</span>
+    <div class="txt" style="position: absolute; left: 24px; right: 24px; bottom: 44px; display: flex; flex-direction: column">
+      <h1 data-swap="1" class="cap" style="margin: 0 0 20px; font-size: 34px; line-height: 41px; font-weight: 700; letter-spacing: -0.4px">{{ buildTitle }}</h1>
+      <div role="progressbar" aria-label="Building your model" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ pct }}" style="display: {{ barD }}; height: 3px; background: rgba(255,255,255,.26)"><div style="transform: scaleX({{ frac }}); transform-origin: 0 0; transition: transform .25s linear; height: 3px; background: var(--tint)"></div></div>
+      <p data-swap="1" role="status" style="margin: 12px 0 26px; text-wrap: pretty; font-size: 18px; line-height: 24px; color: #C3CAD1">{{ left }}</p>
+      <button class="{{ buildBtn }} cap" onClick="{{ buildAct }}">{{ buildLabel }}</button>
+      <sc-if value="{{ failed }}"><button class="line cap" onClick="{{ go.library }}" style="margin-top: 10px">Back to library</button></sc-if>
+    </div>
+  </section>
+
+  <section class="pane flow {{ on.studio }}" aria-label="Model studio">
+    <button class="sq" aria-label="{{ backLabel }}" onClick="{{ studioBack }}" style="position: absolute; left: 24px; top: 68px"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.500 5l-7 7 7 7"></path></svg></button>
+    <h1 data-swap="1" class="cap" style="position: absolute; left: 82px; width: 152px; top: 68px; margin: 0; font-size: 17px; line-height: 44px; font-weight: 600; letter-spacing: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{ item.name }}</h1>
+    <div role="group" aria-label="Model actions" class="glass grp" style="position: absolute; right: 24px; top: 68px; display: flex">
+      <button class="sq" aria-label="View in your room" onClick="{{ go.room }}" ><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7.500l4.500 2.500v5L12 17.500 7.500 15v-5zM7.500 10l4.500 2.500 4.500-2.500M12 12.500v5M3 7V3h4M17 3h4v4M21 17v4h-4M7 21H3v-4"></path></svg></button><button class="sq" aria-label="Share or export" onClick="{{ go.export }}" ><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14.500V3.500M8 7l4-3.800L16 7M8.500 10.500H6v10h12v-10h-2.500"></path></svg></button><button class="sq" aria-label="More: rename or delete" onClick="{{ more }}"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M4 10.500h3v3H4zM10.500 10.500h3v3h-3zM17 10.500h3v3h-3z"></path></svg></button>
+    </div>
+    <div class="pane {{ on.light }}">
+      <button ref="{{ lampRef }}" aria-label="Studio light. Drag, or use the arrow keys, to move it" onPointerDown="{{ lampDown }}" onPointerMove="{{ lampMove }}" onPointerUp="{{ lampUp }}" onPointerCancel="{{ lampUp }}" onKeyDown="{{ lampKey }}" style="position: absolute; left: -28px; top: -28px; width: 56px; height: 56px; display: flex; align-items: center; justify-content: center; touch-action: none; transition: none"><svg aria-hidden="true" width="56" height="56" viewBox="0 0 56 56" fill="none" stroke="#FFFFFF" stroke-width="1.500"><circle cx="28" cy="28" r="17"></circle><path d="M28 3v12M28 41v12M3 28h12M41 28h12"></path><circle cx="28" cy="28" r="5" fill="#FFFFFF"></circle></svg></button>
+      <div class="txt" style="position: absolute; left: 24px; right: 24px; bottom: 108px; display: flex; align-items: center; gap: 14px"><p style="flex: 1 1 auto; margin: 0; font-size: 17px; line-height: 22px; color: #C3CAD1">Drag the light to relight your model.</p><button class="line cap" onClick="{{ enhance }}" style="width: auto; height: 44px; padding: 0 18px; white-space: nowrap">Enhance scan</button></div>
+    </div>
+    <div class="pane {{ on.material }}">
+      <div role="group" aria-label="Material" class="glass segs" style="position: absolute; left: 24px; right: 24px; bottom: 104px"><i class="pill" aria-hidden="true"></i>
+        <sc-for list="{{ finishes }}" as="f" hint-placeholder-count="4"><button class="seg {{ f.sel }}" aria-pressed="{{ f.on }}" onClick="{{ f.pick }}">{{ f.name }}</button></sc-for>
+      </div>
+    </div>
+    <div class="pane {{ on.whole }}">
+      <span ref="{{ l0 }}" class="tag">{{ item.w }}</span><span ref="{{ l1 }}" class="tag">{{ item.h }}</span><span ref="{{ l2 }}" class="tag">{{ item.d }}</span>
+      <div class="txt" style="position: absolute; left: 24px; right: 24px; bottom: 170px; display: flex; align-items: center; gap: 14px"><p style="flex: 1 1 auto; margin: 0; font-size: 17px; line-height: 22px; color: #C3CAD1">{{ trust }}</p><button class="line cap" onClick="{{ ruler.open }}" style="width: auto; height: 44px; padding: 0 18px">{{ ruler.label }}</button></div>
+    </div>
+    <div class="pane {{ on.points }}">
+      <span ref="{{ gapRef }}" class="tag" style="opacity: 0; background: #FFFFFF">{{ points.size }}</span>
+      <div class="txt" style="position: absolute; left: 24px; right: 24px; bottom: 181px"><p role="status" style="margin: 0; font-size: 17px; line-height: 22px; color: #C3CAD1">{{ points.note }}</p></div>
+    </div>
+    <div class="pane {{ on.measure }}">
+      <div role="group" aria-label="What to measure" class="glass segs" style="position: absolute; left: 24px; right: 24px; bottom: 104px"><i class="pill" aria-hidden="true"></i><button class="seg {{ sel.whole }}" aria-pressed="{{ is.whole }}" onClick="{{ points.off }}">Whole object</button><button class="seg {{ sel.points }}" aria-pressed="{{ is.points }}" onClick="{{ points.on }}">Two points</button></div>
+    </div>
+    <div class="pane {{ on.mend }}">
+      <div class="txt" style="position: absolute; left: 24px; right: 24px; bottom: 106px; display: flex; flex-direction: column; gap: 14px"><p role="status" style="margin: 0; font-size: 17px; line-height: 22px; color: #C3CAD1; text-wrap: pretty">{{ mend.note }}</p><sc-if value="{{ mend.can }}"><button class="{{ mend.btn }} cap" onClick="{{ mend.act }}">{{ mend.label }}</button></sc-if></div>
+    </div>
+    <div class="pane {{ on.crop }}">
+      <div style="position: absolute; left: 24px; right: 24px; bottom: 116px; height: 46px; display: flex; align-items: center; gap: 18px"><label for="crop" style="font-size: 17px; font-weight: 600; white-space: nowrap">Trim base</label><input id="crop" type="range" min="0" max="100" value="{{ cropV }}" onChange="{{ setCrop }}" onInput="{{ setCrop }}" class="slide" style="flex: 1 1 auto; min-width: 0; height: 44px; touch-action: none"><span style="min-width: 62px; text-align: right; font-size: 17px; font-weight: 600">{{ cropText }}</span></div>
+    </div>
+    <div class="bar glass kit" role="group" aria-label="Studio tools"><i class="pill" aria-hidden="true"></i>
+      <button class="tool {{ sel.light }}" aria-pressed="{{ is.light }}" onClick="{{ tool.light }}"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"></circle><path d="M12 3v1.500M12 19.500V21M3 12h1.500M19.500 12H21M5.600 5.600l1.100 1.100M17.300 17.300l1.100 1.100M18.400 5.600l-1.100 1.100M6.700 17.300l-1.100 1.100"></path></svg>Light</button>
+      <button class="tool {{ sel.material }}" aria-pressed="{{ is.material }}" onClick="{{ tool.material }}"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.500"></circle><path d="M12 3.500a8.500 8.500 0 010 17z" fill="currentColor"></path></svg>Material</button>
+      <button class="tool {{ sel.measure }}" aria-pressed="{{ is.measure }}" onClick="{{ tool.measure }}"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h18v8H3zM7.500 8v3M12 8v4M16.500 8v3"></path></svg>Measure</button>
+      <button class="tool {{ sel.crop }}" aria-pressed="{{ is.crop }}" onClick="{{ tool.crop }}"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 2.500V17h14.500M2.500 7H17v14.500"></path></svg>Trim</button>
+      <button class="tool {{ sel.mend }}" aria-pressed="{{ is.mend }}" onClick="{{ tool.mend }}"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.500v17M8.500 6H4v12h4.500M15.500 6h1.500M20 6v2M20 11v2M20 16v2h-1.500M16.500 18h-1"></path></svg>Repair</button>
+    </div>
+  </section>
+
+  <section class="pane flow {{ on.enhance }}" aria-label="Enhance scan">
+    <button class="sq" aria-label="Back to model" onClick="{{ go.studio }}" style="position: absolute; left: 24px; top: 68px"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.500 5l-7 7 7 7"></path></svg></button>
+    <div class="txt" style="position: absolute; left: 24px; right: 24px; bottom: 44px; display: flex; flex-direction: column; gap: 10px">
+      <h1 class="cap" style="margin: 0; font-size: 34px; line-height: 41px; font-weight: 700; letter-spacing: -0.4px">{{ better.title }}</h1>
+      <p style="margin: 0 0 20px; font-size: 18px; line-height: 24px; color: #C3CAD1; text-wrap: pretty">{{ better.note }}</p>
+      <button class="main cap" onClick="{{ better.go }}">Scan again</button>
+    </div>
+  </section>
+
+  <section class="pane flow {{ on.room }}" aria-label="View in room">
+    <button class="sq" aria-label="Back to studio" onClick="{{ go.studio }}" style="position: absolute; left: 24px; top: 68px"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.500 5l-7 7 7 7"></path></svg></button>
+    <button class="sq" aria-label="Reset position" onClick="{{ home }}" style="position: absolute; right: 24px; top: 68px"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12a7.500 7.500 0 107.500-7.500H8M11 1.500l-3.200 3 3.200 3"></path></svg></button>
+    <p role="status" style="position: absolute; left: 24px; right: 24px; bottom: 122px; margin: 0; font-size: 18px; line-height: 24px; font-weight: 600; opacity: {{ hintO }}; transition: opacity .5s">Drag to move. Use two fingers to rotate.</p>
+    <div role="group" aria-label="Rotate" style="position: absolute; left: 24px; right: 24px; bottom: 48px; display: flex; gap: 12px"><button class="line cap" onClick="{{ rotL }}" style="flex: 1 1 0">Rotate left</button><button class="line cap" onClick="{{ rotR }}" style="flex: 1 1 0">Rotate right</button></div>
+  </section>
+
+  <section class="pane flow {{ on.spaces }}" aria-label="Spaces">
+    <h1 class="cap" style="position: absolute; left: 24px; top: 68px; margin: 0; font-size: 34px; line-height: 44px; font-weight: 700; letter-spacing: -0.2px">Spaces</h1>
+    <button class="sq inv" aria-label="New scan" onClick="{{ go.choose }}" style="position: absolute; right: 24px; top: 68px"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"></path></svg></button>
+    <div class="txt" style="position: absolute; left: 24px; right: 24px; bottom: 112px; display: flex; flex-direction: column">
+      <h2 class="cap" style="margin: 0 0 14px; font-size: 40px; line-height: 44px; font-weight: 700; letter-spacing: -0.4px">Living room</h2>
+      <dl class="spec rm"><div><dt>Length</dt><dd data-swap="n">{{ space.l }}</dd></div><div><dt>Width</dt><dd data-swap="n">{{ space.w }}</dd></div><div><dt>Ceiling</dt><dd data-swap="n">{{ space.c }}</dd></div></dl>
+      <div role="group" aria-label="Room view" class="glass segs" style="margin-top: 20px"><i class="pill" aria-hidden="true"></i><button class="seg {{ sel.model }}" aria-pressed="{{ is.model }}" onClick="{{ view3d }}">3D model</button><button class="seg {{ sel.plan }}" aria-pressed="{{ is.plan }}" onClick="{{ viewPlan }}">Floor plan</button></div>
+    </div>
+  </section>
+
+  <section class="pane flow {{ on.list }}" aria-label="All scans"><div class="veil" aria-hidden="true" style="background: #000000"><div class="foot"></div></div>
+    <button class="sq" aria-label="Back to library" onClick="{{ go.library }}" style="position: absolute; left: 24px; top: 68px"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.500 5l-7 7 7 7"></path></svg></button>
+    <div style="position: absolute; right: 24px; top: 68px; display: flex; gap: 10px"><button class="sq" aria-label="Sort" aria-haspopup="menu" onClick="{{ sortOpen }}"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 5v14M3.500 15.500L7 19l3.500-3.500M17 19V5M13.500 8.500L17 5l3.500 3.500"></path></svg></button><button class="sq inv" aria-label="New scan" onClick="{{ go.choose }}"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"></path></svg></button></div>
+    <h1 class="cap" style="position: absolute; left: 24px; top: 126px; margin: 0; font-size: 34px; line-height: 44px; font-weight: 700; letter-spacing: -0.2px">All scans</h1>
+    <div class="txt low" style="position: absolute; left: 24px; right: 24px; top: 182px; bottom: 0; padding-bottom: 176px; overflow-y: auto">
+      <div class="rows"><sc-for list="{{ found }}" as="f"><div class="item" onPointerDown="{{ f.down }}" onPointerMove="{{ f.drag }}" onPointerUp="{{ f.drop }}" onPointerCancel="{{ f.drop }}"><button class="under" tabindex="{{ f.tab }}" aria-hidden="{{ f.shut }}" style="visibility: {{ f.vis }}" onClick="{{ f.remove }}">Delete</button><div class="face" style="transform: {{ f.x }}"><button class="open" onClick="{{ f.open }}"><img data-i="{{ f.i }}" src="{{ f.thumb }}" alt=""><span style="min-width: 0; display: flex; flex-direction: column"><span class="cap clip" style="font-size: 20px; line-height: 24px; font-weight: 600">{{ f.name }}</span><span style="font-size: 16px; line-height: 20px; color: #C3CAD1">{{ f.date }}</span><span style="font-size: 16px; line-height: 20px; color: #C3CAD1">{{ f.size }}</span></span></button><button class="bare" aria-label="{{ f.moreLabel }}" aria-haspopup="menu" onClick="{{ f.more }}"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M4 10.500h3v3H4zM10.500 10.500h3v3h-3zM17 10.500h3v3h-3z"></path></svg></button></div></div></sc-for></div>
+      <sc-if value="{{ nothing }}"><p data-swap="1" role="status" style="margin: 20px 0 0; font-size: 18px; line-height: 24px; color: #C3CAD1; overflow-wrap: anywhere">{{ nothingText }}</p></sc-if>
+    </div>
+    <div class="txt" style="position: absolute; left: 24px; right: 24px; bottom: 100px; isolation: isolate"><span style="position: absolute; z-index: 1; left: 16px; top: 14px; pointer-events: none"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.500 4a6.500 6.500 0 100 13 6.500 6.500 0 000-13M15.500 15.500L20 20"></path></svg></span><input class="field glass" type="text" aria-label="Search scans" placeholder="Search scans" value="{{ query }}" onChange="{{ setQuery }}" style="padding: 0 48px 0 46px"><sc-if value="{{ query }}"><button aria-label="Clear search" onClick="{{ clearQuery }}" style="position: absolute; right: 2px; top: 3px; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></sc-if></div>
+  </section>
+
+  <section class="pane flow {{ on.settings }}" aria-label="Settings"><div class="veil" aria-hidden="true" style="background: #000000"><div class="foot"></div></div>
+    <h1 class="cap" style="position: absolute; left: 24px; top: 68px; margin: 0; font-size: 34px; line-height: 44px; font-weight: 700; letter-spacing: -0.2px">Settings</h1>
+    <div class="rows txt" style="position: absolute; left: 24px; right: 24px; top: 132px">
+      <div class="set"><span id="un">Units</span><div class="pair segs" role="group" aria-labelledby="un"><i class="pill" aria-hidden="true"></i><button class="seg {{ sel.cm }}" aria-pressed="{{ is.cm }}" onClick="{{ setCm }}">cm</button><button class="seg {{ sel.inch }}" aria-pressed="{{ is.inch }}" onClick="{{ setInch }}">inches</button></div></div>
+      <div class="set"><span id="vb">Vibration</span><button class="switch" role="switch" aria-labelledby="vb" aria-checked="{{ is.vibOn }}" onClick="{{ setVib }}"><i></i></button></div>
+      <button class="set" onClick="{{ tipsFromSettings }}"><span>Scanning tips</span><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"></path></svg></button>
+      <p style="margin: 18px 0 0; font-size: 16px; line-height: 21px; color: #C3CAD1">Your scans stay on this phone unless you share them.</p>
+    </div>
+  </section>
+
+  <section class="pane flow {{ on.tips }}" aria-label="Scanning tips">
+    <button class="sq" aria-label="Close" onClick="{{ tipsClose }}" style="position: absolute; left: 24px; top: 68px"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+    <div class="txt" style="position: absolute; left: 24px; right: 24px; bottom: 44px">
+      <h1 class="cap" style="margin: 0 0 16px; font-size: 34px; line-height: 41px; font-weight: 700; letter-spacing: -0.4px">For a good scan</h1>
+      <div class="rows" style="margin-bottom: 24px"><sc-for list="{{ tips }}" as="t"><div style="padding: 11px 0; border-bottom: 1px solid rgba(255,255,255,.18)"><p style="margin: 0; font-size: 19px; line-height: 23px; font-weight: 600">{{ t.name }}</p><p style="margin: 1px 0 0; font-size: 16px; line-height: 20px; color: #C3CAD1">{{ t.note }}</p></div></sc-for></div>
+      <button class="main cap" onClick="{{ tipsDone }}">{{ tipsLabel }}</button>
+    </div>
+  </section>
+
+  <div class="pane flow {{ on.tabs }}">
+    <div class="bar glass" role="group" aria-label="Main sections"><i class="pill" aria-hidden="true"></i>
+      <button class="tool {{ sel.library }}" aria-pressed="{{ is.library }}" onClick="{{ go.library }}"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.500l7.800 4.300L12 11.100 4.200 6.800zM3.300 8.400l7.800 4.300v8.700l-7.300-4a1 1 0 01-.5-.9zM20.700 8.400l-7.800 4.300v8.700l7.300-4a1 1 0 00.5-.9z"></path></svg>Library</button>
+      <button class="tool {{ sel.spaces }}" aria-pressed="{{ is.spaces }}" onClick="{{ go.spaces }}"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M5 3.500h14A1.500 1.500 0 0120.500 5v5.200h-17V5A1.500 1.500 0 015 3.500zM3.500 12h8.200v8.500H5A1.500 1.500 0 013.500 19zM13.500 12h7v7a1.500 1.500 0 01-1.500 1.500h-5.500z"></path></svg>Spaces</button>
+      <button class="tool {{ sel.settings }}" aria-pressed="{{ is.settings }}" onClick="{{ go.settings }}"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M19 7h1M4 17h1M11 17h9M13 4.500h4v5h-4zM5 14.500h4v5H5z"></path></svg>Settings</button>
+    </div>
+  </div>
+
+  <section class="pane over none {{ on.export }}" aria-label="Export">
+    <div ref="{{ sheetRef }}" class="sheet glass txt" style="position: absolute; left: 8px; right: 8px; bottom: 8px; padding: 18px 16px 20px">
+      <span aria-hidden="true" style="position: absolute; left: 50%; top: 7px; width: 36px; height: 5px; border-radius: 3px; margin-left: -18px; background: rgba(255,255,255,.55)"></span>
+      <div class="grab" onPointerDown="{{ sheetDown }}" onPointerMove="{{ sheetMove }}" onPointerUp="{{ sheetUp }}" onPointerCancel="{{ sheetUp }}" style="display: flex; align-items: center; padding-bottom: 14px"><button class="sq" aria-label="Close" onClick="{{ go.studio }}"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button><h1 class="cap" style="flex: 1 1 auto; margin: 0 44px 0 0; text-align: center; font-size: 17px; line-height: 44px; font-weight: 600; letter-spacing: 0">Export</h1></div>
+      <div role="group" aria-label="File type" class="opts" style="margin-bottom: 18px"><i class="pill" aria-hidden="true"></i>
+        <sc-for list="{{ files }}" as="f" hint-placeholder-count="4"><button class="row {{ f.sel }}" aria-pressed="{{ f.on }}" onClick="{{ f.pick }}" style="min-height: 64px"><span style="flex: 1 1 auto; display: flex; flex-direction: column"><span style="font-size: 20px; line-height: 24px; font-weight: 600">{{ f.name }}</span><span style="font-size: 16px; line-height: 20px; opacity: .84">{{ f.note }}</span></span><span style="font-size: 17px; white-space: nowrap; margin-left: 10px">{{ f.size }}</span></button></sc-for>
+      </div>
+      <button class="main cap" onClick="{{ share }}">{{ shareText }}</button>
+    </div>
+  </section>
+
+  <div ref="{{ menuRef }}" onKeyDown="{{ menuKey }}" onClick="{{ menuTap }}" class="pane hit over dim {{ on.menu }}">
+    <div class="pop glass txt" role="menu" aria-label="{{ menuName }}" style="top: {{ menuY }}"><button role="menuitem" onClick="{{ rename }}">Rename<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1-4.500L16 4.500l3.500 3.500-11 11z"></path></svg></button><button role="menuitem" onClick="{{ enhanceMenu }}">Enhance scan<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4M12 8.500v7M8.500 12h7"></path></svg></button><sc-if value="{{ canUndo }}" hint-placeholder-val="{{ false }}"><button role="menuitem" onClick="{{ undoMenu }}">{{ undoLabel }}<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5L4 9l4 4M4.500 9H14a5.500 5.500 0 010 11h-4"></path></svg></button></sc-if><button role="menuitem" onClick="{{ remove }}" style="color: #FF8578">Delete<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.500 6.500h15M9 6V3.500h6V6M6.500 7l1 13.500h9l1-13.500"></path></svg></button></div>
+  </div>
+
+  <div ref="{{ sortRef }}" onKeyDown="{{ menuKey }}" onClick="{{ menuTap }}" class="pane hit over dim {{ on.sorting }}">
+    <div class="pop glass txt" role="menu" aria-label="Sort by" style="top: 120px"><sc-for list="{{ sorts }}" as="o"><button role="menuitemradio" aria-checked="{{ o.on }}" onClick="{{ o.pick }}">{{ o.name }}<span style="display: flex; opacity: {{ o.tick }}"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.500l4.600 4.600L19 7.500"></path></svg></span></button></sc-for></div>
+  </div>
+
+  <div ref="{{ nameRef }}" onKeyDown="{{ nameKey }}" class="pane over {{ on.naming }}">
+    <div class="dlg glass txt" role="dialog" aria-modal="true" aria-labelledby="nt" style="position: absolute; left: 24px; right: 24px; top: 190px; padding: 24px 20px 20px">
+      <h2 id="nt" class="cap" style="margin: 0 0 16px; font-size: 22px; line-height: 28px; font-weight: 700">Rename scan</h2>
+      <input class="field" type="text" aria-labelledby="nt" value="{{ draft }}" onChange="{{ setDraft }}">
+      <div style="display: flex; gap: 10px; margin-top: 16px"><button class="line cap" onClick="{{ nameCancel }}" style="flex: 1 1 0; width: auto">Cancel</button><button class="main cap" disabled="{{ nameOff }}" onClick="{{ nameSave }}" style="flex: 1 1 0; width: auto">Save</button></div>
+    </div>
+  </div>
+
+  <div ref="{{ ruleRef }}" onKeyDown="{{ ruler.key }}" class="pane over {{ on.ruler }}">
+    <div class="dlg glass txt" role="dialog" aria-modal="true" aria-labelledby="rt" aria-describedby="rn" style="position: absolute; left: 24px; right: 24px; top: 150px; padding: 24px 20px 20px">
+      <h2 id="rt" class="cap" style="margin: 0; font-size: 22px; line-height: 28px; font-weight: 700">Match to a ruler</h2>
+      <p id="rn" role="status" style="margin: 6px 0 16px; font-size: 17px; line-height: 22px; color: {{ ruler.tone }}; text-wrap: pretty">{{ ruler.note }}</p>
+      <input class="field" type="text" inputmode="decimal" aria-label="{{ ruler.field }}" value="{{ ruler.value }}" onChange="{{ ruler.set }}">
+      <div style="display: flex; gap: 10px; margin-top: 16px"><button class="line cap" onClick="{{ ruler.close }}" style="flex: 1 1 0; width: auto">Cancel</button><button class="main cap" disabled="{{ ruler.bad }}" onClick="{{ ruler.save }}" style="flex: 1 1 0; width: auto">Match</button></div>
+    </div>
+  </div>
+
+  <div ref="{{ alertRef }}" onKeyDown="{{ alertKey }}" class="pane over {{ on.alert }}">
+    <div class="sheet glass txt" role="alertdialog" aria-modal="true" aria-labelledby="at" aria-describedby="am" style="position: absolute; left: 8px; right: 8px; bottom: 8px; padding: 26px 20px 20px">
+      <h2 id="at" class="cap" style="margin: 0; font-size: 22px; line-height: 28px; font-weight: 700">{{ alert.title }}</h2>
+      <p id="am" style="margin: 8px 0 22px; font-size: 17px; line-height: 22px; color: #D5DADF; text-wrap: pretty">{{ alert.note }}</p>
+      <div style="display: flex; flex-direction: column; gap: 10px"><button class="line cap" onClick="{{ alert.go }}" style="color: #FF8578">{{ alert.goText }}</button><button data-first="1" class="line cap" onClick="{{ alert.keep }}">Cancel</button></div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"start":{"editor":"enum","options":["launch","library","choose","scan","review","build","studio","room","spaces","export"],"default":"launch"},"$preview":{"width":402,"height":874}}'>
+const THUMBS = [/*THUMBS*/];
+const CM0 = [[13.8, 7.7, 3.4], [11.5, 24, 11.5], [13.3, 4.6, 13.3]];
+const TIPS = [['Use bright, even light', 'Daylight or a well-lit room. Avoid hard shadows.'], ['Leave space to walk', 'You need to get all the way around it.'], ['Choose something with detail', 'Plain or shiny things are hard to scan.'], ['Move slowly', 'Keep the whole object in view as you go.']];
+const EASE = { out: 'cubic-bezier(.23,1,.32,1)', io: 'cubic-bezier(.77,0,.175,1)', glide: 'cubic-bezier(.32,.72,0,1)' };
+const RANK = { launch: 0, library: 1, spaces: 1.1, settings: 1.2, list: 2, choose: 3, tips: 4, scan: 5, rscan: 5, flip: 6, review: 7, rdone: 7, build: 8, studio: 9, enhance: 9.5, room: 10, export: 10 };
+const HERO = [[11, 247, 380, 294], [-51, 199, 504, 390], [11, 247, 380, 294]];
+const DATES = ['Today', 'Yesterday', '24 December'];
+const BIG = /[?&]big/.test(location.search);
+const SPOTS = [[-49, 2, 12, 30], [-3, -8, 22, 22], [-14, -37, 52, 20], null, [24, 10, 21, 21], [-2, 34, 17, 4]];
+const STARTS = { flip: { screen: 'flip', cover: 1 }, plain: { screen: 'flip', cover: 1, noflip: true }, round2: { screen: 'scan', pass: 2, cover: .45 }, skipped: { screen: 'review', skipped: true }, ready: { screen: 'build', done: true, pct: 100 }, rstart: { screen: 'rscan' }, rscan: { screen: 'rscan', rp: .4 }, rdone: { screen: 'rdone', rp: 1 }, list: { screen: 'list' }, empty: { screen: 'library', gone: [0, 1, 2] }, menu: { screen: 'list', menu: 0 }, sort: { screen: 'list', sorting: true }, confirm: { screen: 'list', menu: 0, ask: 'delete' }, denied: { screen: 'scan', trouble: 'denied' }, trim: { screen: 'studio', tool: 'crop', crop: 30 }, rename: { screen: 'list', naming: 0, draft: 'Film camera' }, first: { screen: 'scan', trouble: 'first' }, none: { screen: 'scan', trouble: 'none' }, dark: { screen: 'scan', trouble: 'dark', cover: .3 }, lost: { screen: 'scan', trouble: 'lost', cover: .3 }, failed: { screen: 'build', failed: true }, measure: { screen: 'studio', tool: 'measure' }, points: { screen: 'studio', tool: 'measure', two: true }, ruler: { screen: 'studio', tool: 'measure', rule: '' }, repair: { screen: 'studio', tool: 'mend', idx: 1 }, part: { screen: 'scan', part: true }, fix: { screen: 'scan', part: true, fix: true }, close: { screen: 'scan', pass: 3, cover: .45 }, closed: { screen: 'review', pass: 3 }, enhance: { screen: 'enhance' }, again: { screen: 'scan', pass: 3, enh: true, cover: .4 }, better: { screen: 'review', pass: 3, enh: true }, improved: { screen: 'build', pass: 3, enh: true, done: true, pct: 100, scans: [1, 1, 1] } };
+const ITEMS = [
+  { name: 'Film camera', size: '13.8 × 7.7 × 3.4 cm', w: '13.8 cm', h: '7.7 cm', d: '3.4 cm' },
+  { name: 'Coffee carafe', size: '11.5 × 24.0 × 11.5 cm', w: '11.5 cm', h: '24.0 cm', d: '11.5 cm' },
+  { name: 'Speaker', size: '13.3 × 4.6 × 13.3 cm', w: '13.3 cm', h: '4.6 cm', d: '13.3 cm' }
+];
+const KINDS = [['camera', 'Object', 'Anything that fits on a table'], ['room', 'Room', 'Walls, furniture, and a floor plan'], ['chair', 'Large item', 'Furniture, bikes, and sculpture']];
+const FILES = [['USDZ', 'View in AR on iPhone and iPad', '14.2 MB'], ['GLB', 'Websites and games', '9.8 MB'], ['OBJ', 'Edit in most 3D apps', '28.4 MB'], ['STL', '3D printing, without colour', '18.6 MB']];
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { screen: props.start || 'launch', idx: 0, choice: 'camera', tool: 'light', finish: 'colour', plan: false, crop: 0, running: false, cover: 0, slow: false, limit: 1, pass: 1, noflip: false, skipped: false, rp: 0, rrun: false, via: 'library', pct: 0, file: 'USDZ', shared: false, ask: '', moved: false, done: false, locked: false, names: ITEMS.map((i) => i.name), gone: [], query: '', sort: 'new', menu: null, naming: null, sorting: false, swipe: null, menuY: 272, draft: '', unit: 'cm', vib: true, trouble: '', failed: false, seen: false, from: 'choose', skin: 0, enh: false, base: 0, scans: [1, 1, 1], check: false, part: false, only: false, fix: false, two: false, gap: null, rule: null, k: [1, 1, 1], matched: [0, 0, 0], mended: false };
+    Object.assign(this.state, STARTS[this.state.screen]);
+    this.lamp = [.74, .24]; this.r = {};
+    const ref = (k) => (el) => { this.r[k] = el; };
+    this.refs_ = { rootRef: ref('root'), glowRef: ref('glow'), cvRef: ref('cv'), disRef: ref('dis'), lampRef: ref('lamp'), sheetRef: ref('sheet'), alertRef: ref('alert'), menuRef: ref('menu'), sortRef: ref('sort'), nameRef: ref('name'), l0: ref('l0'), l1: ref('l1'), l2: ref('l2'), b0: ref('b0'), b1: ref('b1'), b2: ref('b2'), r0: ref('r0'), r1: ref('r1'), r2: ref('r2'), r3: ref('r3'), r4: ref('r4'), r5: ref('r5'), s0: ref('s0'), s1: ref('s1'), s2: ref('s2'), gapRef: ref('gap'), ruleRef: ref('rule') };
+  }
+  componentDidMount() { this.motion(); if (this.state.screen === 'launch') this.intro(); this.boot(); }
+  componentWillUnmount() { this.gone = true; if (this.stage) this.stage.destroy(); }
+  boot() {
+    if (this.gone || this.stage) return;
+    if (!window.THREE || !window.ScanStage || !this.r.cv) { setTimeout(() => this.boot(), 60); return; }
+    this.stage = window.ScanStage.create(this.r.cv, {
+      cover: (v, slow, skin) => { const c = Math.round(v * 1000) / 1000, k = Math.floor(skin * 100); if (c !== this.state.cover || slow !== this.state.slow || k !== this.state.skin) this.setState({ cover: c, slow, skin: k }); },
+      check: () => this.setState({ check: true }),
+      locked: (v) => { this.setState({ locked: v, check: false }); if (v && this.state.vib && navigator.vibrate && navigator.userActivation && navigator.userActivation.hasBeenActive) navigator.vibrate(18); },
+      room: (v) => { const p = Math.round(v * 100) / 100; if (p !== this.state.rp) this.setState({ rp: p }); if (v >= 1) setTimeout(() => { if (this.state.screen === 'rscan') this.to('rdone', { rp: 1 }); }, 500); },
+      scanned: () => { this.setState({ running: false }); setTimeout(() => { if (this.state.screen === 'scan') this.to(this.state.pass < 2 && this.state.choice !== 'chair' ? 'flip' : 'review'); }, 900); },
+      build: (v) => { const p = Math.round(v * 100); if (p !== this.state.pct) this.setState({ pct: p }); },
+      built: () => { const z = this.state, scans = z.scans.slice(); if (z.enh) { this.stage.keep(z.idx); scans[z.idx]++; } this.setState({ done: true, pct: 100, scans }); },
+      cut: (ms, grow) => this.dissolve(ms || 420, grow),
+      frame: (f) => this.frame(f)
+    });
+    window.__scan = this;
+    this.sync(); { const z = this.state; if (z.screen === 'enhance' || (z.enh && z.screen !== 'build')) { const v = Math.floor(this.stage.load(z.idx) * 100); this.setState({ base: v, skin: z.screen === 'enhance' ? v : Math.floor(this.stage.again(z.idx, z.cover || 1) * 100) }); } else if (['scan', 'flip', 'review'].includes(z.screen) && (z.cover || z.skipped || z.pass > 1)) this.setState({ skin: Math.floor(this.stage.sim(z.pass, z.cover || 1) * 100) }); } if (this.state.failed) this.stage.setBuild(.38); if (this.state.rp) this.stage.room(this.state.rp); if (this.state.done) this.stage.setBuild(1); this.setState({ up: true });
+  }
+  /* every scan has its own colour; scanning itself is always mint */
+  tint() { const s = this.state, A = { camera: ['#ff7a4d', '#2ee6c8'], carafe: ['#ffc247', '#ff5c7a'], speaker: ['#4fe88f', '#ffb52e'], chair: ['#ff7d9c', '#4fe88f'], room: ['#35e0d0', '#ff7a4d'], scan: ['#37f5c4', '#ff7a4d'] }, c = s.screen; return c === 'scan' || c === 'flip' ? A.scan : ['spaces', 'rscan', 'rdone'].includes(c) ? A.room : c === 'choose' ? A[s.choice] || A.camera : ['library', 'studio', 'export', 'room', 'review', 'build', 'enhance'].includes(c) ? A[['camera', 'carafe', 'speaker'][s.idx]] : A.camera; }
+  sync() { const s = this.state; if (this.r.root) this.r.root.style.setProperty('--tint', this.tint()[0]); if (this.r.root) this.r.root.style.setProperty('--tint2', this.tint()[1]); if (this.stage) this.stage.set({ screen: s.screen, idx: s.idx, choice: s.choice, tool: s.tool, finish: s.screen === 'room' || s.screen === 'studio' || s.screen === 'export' ? s.finish : 'colour', plan: s.plan, crop: s.screen === 'studio' || s.screen === 'export' || s.screen === 'room' ? s.crop / 100 : 0, light: this.lamp, running: s.running, limit: s.limit, hold: !!s.ask || s.failed, hidden: s.gone, pass: s.pass, noflip: s.noflip, gap: s.skipped, rrun: s.rrun, big: BIG, off: s.trouble === 'denied', sel: !['none', 'lost', 'first', 'denied'].includes(s.trouble), warn: s.trouble === 'dark' || (s.part && !s.only && !s.fix), part: s.part, fix: s.fix, two: s.two, k: s.k[s.idx], mended: s.mended, enh: s.enh }); }
+  componentDidUpdate(p, was) {
+    const n = this.state; if (was) { if (was.screen === 'review' && n.screen === 'build') this.dissolve(700); else if (was.screen === 'build' && n.screen !== 'build' && !was.done) this.dissolve(420); else if (was.finish !== n.finish) this.dissolve(420); }
+    this.sync(); this.motion(was);
+    const which = (s) => s.ask ? 'alert' : s.naming != null ? 'name' : s.rule != null ? 'rule' : s.sorting ? 'sort' : s.menu != null ? 'menu' : '', now = which(this.state); if (!was && !now) return; if (was && which(was) === now) return;
+    const root = this.r.root, a = this.r[now]; [...root.children].forEach((el) => { el.toggleAttribute('inert', !!a && el !== a); });
+    if (a) { if (!this.back) this.back = document.activeElement; setTimeout(() => { const b = (a.querySelector('[data-first]') || a.querySelector('input,button')); if (b && which(this.state) === now) { b.focus({ preventScroll: true }); if (b.select) b.select(); } }, 140); }
+    else { if (this.back && this.back.isConnected) this.back.focus({ preventScroll: true }); this.back = null; }
+  }
+  calm() { return matchMedia('(prefers-reduced-motion: reduce)').matches; }
+  /* crossfade: keep a still of the 3D view on top and fade it away while the new one plays underneath */
+  dissolve(ms, grow) { const c = this.r.dis, v = this.r.cv; if (!this.stage || !c || +getComputedStyle(v).opacity < .5) return; const src = this.stage.shot(); c.width = src.width; c.height = src.height; c.getContext('2d').drawImage(src, 0, 0); if (this.dis) this.dis.cancel(); this.dis = c.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(' + (this.calm() ? 1 : grow || 1) + ')' }], { duration: ms, easing: grow ? EASE.out : EASE.io }); }
+  play(el, from, to, opt) { const old = el.anim, cs = old && old.playState === 'running' ? getComputedStyle(el) : null, now = cs && { opacity: cs.opacity, transform: cs.transform }; if (old) old.cancel(); const a = el.anim = el.animate(to ? [now || from, to] : [Object.assign({ offset: 0 }, now || from)], opt); return a; }
+  parts(h) { const out = []; [...h.children].forEach((c) => { if (c.classList.contains('pane')) return; if (c.classList.contains('txt') || (c.tagName === 'DIV' && !c.classList.contains('glass') && c.querySelector(':scope > .sq'))) out.push(...c.children); else out.push(c); }); return out.filter((e) => e.offsetWidth || e.tagName === 'svg'); }
+  /* one timeline for every screen change: the old words leave as the new ones arrive, and controls that stay in place never blink */
+  motion(was) {
+    const root = this.r.root, hosts = [...root.querySelectorAll('.flow')], now = hosts.filter((h) => h.classList.contains('on')), prev = this.hosts; this.hosts = now; const calm = this.calm();
+    this.pills(); this.rows(was, calm);
+    const gone = prev ? prev.filter((h) => !now.includes(h)) : [], came = prev ? now.filter((h) => !prev.includes(h)) : [];
+    this.words(prev ? came : now, calm);
+    if (!gone.length && !came.length) return;
+    const a = was ? was.screen : '', b = this.state.screen, tab = ['library', 'spaces', 'settings', 'list'], flat = tab.includes(a) && tab.includes(b) && a !== 'list' && b !== 'list', up = a === 'tips' || b === 'tips' || (b === 'choose' && [...tab, 'launch'].includes(a)) || (a === 'choose' && tab.includes(b)), d = RANK[b] >= RANK[a] || ((a === 'flip' || a === 'review' || a === 'enhance') && b === 'scan') ? 1 : -1, far = calm ? 0 : flat ? 16 : 34, move = (n) => n ? 'translate3d(' + (up ? '0,' + n : n + 'px,0') + (up ? 'px' : '') + ',0)' : 'none';
+    const leave = gone.flatMap((h) => this.parts(h)), enter = came.flatMap((h) => this.parts(h)), kind = (e) => ['main', 'line', 'bar', 'grp'].find((c) => e.classList.contains(c)) || (e.classList.contains('sq') ? (e.classList.contains('inv') ? 'inv' : 'sq') : ''), box = new Map([...leave, ...enter].map((e) => [e, e.getBoundingClientRect()])), kept = new Set();
+    let row = 0;
+    enter.forEach((e) => {
+      const k = kind(e), r = box.get(e), twin = k && leave.find((o) => !kept.has(o) && kind(o) === k && !(o.anim && o.anim.playState === 'running') && ['left', 'top', 'width', 'height'].every((s) => Math.abs(box.get(o)[s] - r[s]) < 3));
+      if (twin) {
+        kept.add(twin); this.play(twin, { opacity: 0 }, { opacity: 0 }, { duration: 460, fill: 'forwards' }); if (e.anim) e.anim.cancel();
+        if (k === 'main' || k === 'line') { if (e.textContent !== twin.textContent) e.animate([{ offset: 0, color: 'transparent' }], { duration: 300, easing: EASE.out }); }
+        else if (k === 'bar' || k === 'grp') [...e.children].forEach((c) => c.animate([{ offset: 0, opacity: 0 }], { duration: 300, easing: EASE.out }));
+        else if (e.innerHTML !== twin.innerHTML) [...e.children].forEach((c) => c.animate([{ offset: 0, opacity: 0, transform: calm ? 'none' : 'scale(.7)' }], { duration: 300, easing: EASE.out }));
+        return;
+      }
+      if (e.matches('.tag,.rl')) return;
+      const near = (k === 'main' || k === 'line') && leave.find((o) => !kept.has(o) && ['main', 'line'].includes(kind(o)) && Math.abs(box.get(o).top - r.top) < 3 && Math.abs(box.get(o).width - r.width) < 3);
+      if (near) { kept.add(near); this.play(near, { opacity: getComputedStyle(near).opacity }, { opacity: 0 }, { duration: 320, delay: 60, easing: 'ease', fill: 'both' }); this.play(e, { opacity: 0 }, null, { duration: 260, easing: 'ease', fill: 'backwards' }); return; }
+      const still = e.matches('.veil,.bar,.sq,.grp,svg') || calm, i = still || flat ? 0 : Math.min(row++, 4), full = { duration: still ? 360 : 520, delay: still ? 0 : 40 + i * 28 - i * i * 2, easing: still ? EASE.out : EASE.glide, fill: 'backwards' };
+      this.play(e, { opacity: 0, transform: still ? 'none' : move(d * (far - i * 4)) }, null, full);
+    });
+    leave.forEach((e) => { if (kept.has(e)) return; const still = e.matches('.veil,.bar,.sq,.grp,.tag,.rl,svg') || calm, cs = getComputedStyle(e); const to = { opacity: 0 }; if (!still) to.transform = move(-d * far * .5); this.play(e, still ? { opacity: cs.opacity } : { opacity: cs.opacity, transform: 'none' }, to, { duration: e.matches('.veil') ? 420 : 190, easing: e.matches('.veil') ? 'ease-in-out' : EASE.out, fill: 'forwards' }); });
+    clearTimeout(this.tidy); this.tidy = setTimeout(() => hosts.forEach((h) => { if (!h.classList.contains('on')) this.parts(h).forEach((e) => { if (e.anim) { e.anim.cancel(); e.anim = null; } }); }), 480);
+  }
+  intro() { const h = this.r.root.querySelector('.flow.on'), calm = this.calm(); if (h) this.parts(h).forEach((e, i) => this.play(e, { opacity: 0, transform: calm ? 'none' : 'translate3d(0,' + (30 - i * 8) + 'px,0)' }, null, { duration: 900, delay: 250 + i * 130 - i * i * 12, easing: EASE.glide, fill: 'backwards' })); }
+  /* words that change in place soften in; counting numbers are left alone */
+  words(fresh, calm) {
+    const dx = this.state.screen === 'library' ? (this.dx || 0) * 22 : 0;
+    this.hosts.forEach((h) => h.querySelectorAll('[data-swap],.main,.line').forEach((e) => {
+      const btn = !e.dataset.swap, key = e.dataset.swap === '1' ? e.textContent.replace(/\d+/g, '#') : e.textContent, old = e.said; e.said = key; if (old === undefined || old === key || fresh.includes(h)) return;
+      if (btn) e.animate([{ offset: 0, color: 'transparent' }], { duration: 280, easing: EASE.out }); else this.play(e, { opacity: 0, transform: calm ? 'none' : 'translate3d(' + (dx ? dx + 'px,0' : '0,7px') + ',0)' }, null, { duration: 380, easing: EASE.out });
+    }));
+    this.r.root.querySelectorAll('.none.on .main').forEach((e) => { if (e.said !== undefined && e.said !== e.textContent) e.animate([{ offset: 0, color: 'transparent' }], { duration: 280, easing: EASE.out }); e.said = e.textContent; });
+  }
+  /* the highlight slides to the option you picked */
+  pills() {
+    this.r.root.querySelectorAll('.pill').forEach((p) => {
+      const g = p.parentElement; let e = g.querySelector('.sel'); if (!e) { p.at = null; return; } if (g.classList.contains('kit')) e = e.querySelector('svg');
+      const a = g.getBoundingClientRect(), b = e.getBoundingClientRect(); if (!a.width || !b.width) return; const k = a.width / g.offsetWidth, v = [(b.left - a.left) / k - g.clientLeft, (b.top - a.top) / k - g.clientTop, b.width / k, b.height / k].map((n) => Math.round(n * 10) / 10), at = v.join(); if (p.at === at) return;
+      if (p.at == null) p.style.transition = 'none'; p.style.width = v[2] + 'px'; p.style.height = v[3] + 'px'; p.style.transform = 'translate3d(' + v[0] + 'px,' + v[1] + 'px,0)'; p.style.opacity = 1; g.classList.add('pl'); if (p.at == null) { p.getBoundingClientRect(); p.style.transition = ''; } p.at = at;
+    });
+  }
+  /* rows slide to their new places after sorting or deleting */
+  rows(was, calm) {
+    const s = this.state, old = this.tops || {}, top = this.tops = {}; if (s.screen !== 'list') return;
+    this.r.root.querySelectorAll('.item').forEach((e) => { const i = e.querySelector('img').dataset.i; top[i] = e.offsetTop; if (!calm && was && was.screen === 'list' && (was.sort !== s.sort || was.gone !== s.gone) && old[i] !== undefined && old[i] !== top[i]) this.play(e, { transform: 'translate3d(0,' + (old[i] - top[i]) + 'px,0)' }, { transform: 'none' }, { duration: 460, easing: EASE.glide }); });
+  }
+  frame(f) {
+    const { lamp, glow } = this.r, s = this.state.screen;
+    if (lamp) lamp.style.transform = 'translate(' + f.light[0] * 402 + 'px,' + f.light[1] * 874 + 'px)';
+    if (glow) { const st = s === 'studio', to = [(st ? f.light[0] : .62) * 402 - 201, (st ? f.light[1] : .34) * 874 - 218], g = this.glowAt || (this.glowAt = to.slice()); g[0] += (to[0] - g[0]) * .14; g[1] += (to[1] - g[1]) * .14; glow.style.transform = 'translate(' + g[0] + 'px,' + g[1] + 'px)'; glow.style.opacity = s === 'rscan' ? 0 : s === 'launch' ? .12 : s === 'build' ? .4 : .9; }
+    if (s === 'build') f.labels.forEach((p, i) => { const el = this.r['b' + i]; if (!el) return; const w = el.offsetWidth, x = Math.max(12, Math.min(390 - w, p[0] - w / 2 + (i === 2 ? 22 : 0))); el.style.transform = 'translate(' + x + 'px,' + (p[1] + (i === 1 ? -16 : 14)) + 'px)'; el.style.opacity = f.lines; });
+    if (f.room) f.room.forEach((p, i) => { const el = this.r['r' + i]; if (!el) return; el.style.transform = 'translate(' + (p[0] - el.offsetWidth / 2) + 'px,' + Math.max(170, Math.min(530, p[1] - 30)) + 'px)'; el.style.opacity = p[2]; });
+    const pin = (k, on) => f.labels.forEach((p, i) => { const el = this.r[k + i]; if (!el) return; const w = el.offsetWidth, x = Math.max(12, Math.min(390 - w, p[0] - w / 2 + (i === 2 ? 22 : 0))); el.style.transform = 'translate(' + x + 'px,' + (p[1] + (i === 1 ? -16 : 14)) + 'px)'; el.style.opacity = on; }); if (s === 'scan') pin('s', f.lines);
+    if (this.r.gap) { this.r.gap.style.opacity = f.gap ? 1 : 0; if (f.gap) this.r.gap.style.transform = 'translate(' + Math.max(12, Math.min(390 - this.r.gap.offsetWidth, f.gap[0] - this.r.gap.offsetWidth / 2)) + 'px,' + (f.gap[1] - 42) + 'px)'; }
+    if (this.state.tool === 'measure') f.labels.forEach((p, i) => { const el = this.r['l' + i]; if (!el) return; const w = el.offsetWidth, x = Math.max(12, Math.min(390 - w, p[0] - w / 2 + (i === 2 ? 22 : 0))); el.style.transform = 'translate(' + x + 'px,' + (p[1] + (i === 1 ? -16 : 14)) + 'px)'; });
+  }
+  to(screen, more) { if (screen === 'library' || screen === 'choose') more = Object.assign({ crop: 0, finish: 'colour' }, more); if (screen === 'build') more = Object.assign({ pct: 0, done: false }, more); if (!['scan', 'review', 'build'].includes(screen)) more = Object.assign({ enh: false }, more); if (screen === 'room') more = Object.assign({ moved: false }, more); if (screen !== 'studio') { more = Object.assign({ gap: null, two: false }, more); if (this.stage) this.stage.clearPoints(); } this.setState(Object.assign({ screen, running: false, rrun: false, slow: false, shared: false, ask: '', menu: null, naming: null, sorting: false, swipe: null, trouble: '', failed: false, hold: false, cut: false }, more)); }
+  /* the picture you tapped grows into the 3D model, and shrinks back when you leave */
+  morph(i, from, to, after) {
+    const root = this.r.root; if (!THUMBS[i] || !from || !to || matchMedia('(prefers-reduced-motion: reduce)').matches) { if (after) after(); return; }
+    if (this.ghost) this.ghost.remove(); const g = this.ghost = new Image(); g.src = THUMBS[i]; g.alt = ''; const box = (r) => 'translate(' + r[0] + 'px,' + r[1] + 'px) scale(' + r[2] / 380 + ')';
+    g.style.cssText = 'position:absolute;left:0;top:0;width:380px;height:294px;transform-origin:0 0;pointer-events:none;-webkit-mask:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent),linear-gradient(#000 87%,transparent);-webkit-mask-composite:source-in;mask-composite:intersect;transform:' + box(to); root.append(g);
+    g.animate([{ transform: box(from) }, { transform: box(to) }], { duration: 520, easing: EASE.glide }).finished.then(() => { if (after) after(); return g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, delay: i === this.state.idx && this.state.screen === 'studio' ? 260 : 0, easing: 'ease', fill: 'both' }).finished; }).then(() => g.remove(), () => { g.remove(); if (after) after(); });
+  }
+  spot(i) { const root = this.r.root, el = root.querySelector('img[data-i="' + i + '"]'); if (!el) return null; const a = root.getBoundingClientRect(), b = el.getBoundingClientRect(), k = 402 / a.width, m = new DOMMatrix(getComputedStyle(el.closest('.rows')).transform), z = el.closest('.rows').getBoundingClientRect().width / el.closest('.rows').offsetWidth * k; return [(b.left - a.left) * k - m.m41 * z, (b.top - a.top) * k, b.width * k, b.height * k]; }
+  hide(i) { const el = this.r.root.querySelector('img[data-i="' + i + '"]'); if (!el || this.calm()) return () => {}; el.style.visibility = 'hidden'; return () => { el.style.visibility = ''; }; }
+  open(i) { const from = this.spot(i), show = this.hide(i); setTimeout(show, 420); this.to('studio', { idx: i, tool: 'light', via: 'list', hold: true }); if (this.stage) this.stage.warp(); this.morph(i, from, HERO[i], () => this.setState({ hold: false })); }
+  /* add another scan to a model you already have */
+  improve(i) { this.dissolve(420); const v = this.stage ? Math.floor(this.stage.load(i) * 100) : 0; this.to('enhance', { idx: i, base: v, skin: v, part: false, only: false, fix: false }); }
+  back() { const i = this.state.idx; if (this.state.via !== 'list') { this.to('library'); return; } this.dissolve(260); this.to('list', { cut: true }); requestAnimationFrame(() => { const el = this.r.root.querySelector('img[data-i="' + i + '"]'); if (!el) return; const show = this.hide(i); this.morph(i, HERO[i], this.spot(i), show); }); }
+  len(cm) { return this.state.unit === 'cm' ? cm.toFixed(1) + ' cm' : (cm / 2.54).toFixed(1) + ' in'; }
+  far(m) { return this.state.unit === 'cm' ? m.toFixed(1) + ' m' : (m * 3.2808).toFixed(1) + ' ft'; }
+  next(d) { this.dx = d; const g = this.state.gone; let i = this.state.idx; for (let n = 0; n < 3; n++) { i = (i + d + 3) % 3; if (!g.includes(i)) return i; } return this.state.idx; }
+  drop(i) { const gone = this.state.gone.concat(i), left = [0, 1, 2].filter((k) => !gone.includes(k)); this.setState({ gone, idx: left.includes(this.state.idx) || !left.length ? this.state.idx : left[0], ask: '', menu: null, swipe: null, screen: left.length && this.state.screen === 'list' ? 'list' : 'library' }); }
+  renderVals() {
+    const s = this.state, on = {}, sel = {}, go = {}, tool = {}, scr = s.screen;
+    ['launch', 'library', 'choose', 'scan', 'review', 'build', 'studio', 'room', 'spaces', 'export', 'list', 'settings', 'tips', 'flip', 'rscan', 'rdone', 'enhance'].forEach((k) => { on[k] = scr === k ? 'on' : ''; sel[k] = scr === k ? 'sel' : ''; go[k] = () => this.to(k); });
+    go.studio = () => this.to('studio', scr === 'library' ? { via: 'library' } : {});
+    ['light', 'material', 'measure', 'crop', 'mend'].forEach((k) => { on[k] = scr === 'studio' && s.tool === k ? 'on' : ''; sel[k] = s.tool === k ? 'sel' : ''; tool[k] = () => this.setState({ tool: k }); });
+    on.whole = on.measure && !s.two ? 'on' : ''; on.points = on.measure && s.two ? 'on' : ''; sel.whole = s.two ? '' : 'sel'; sel.points = s.two ? 'sel' : ''; on.ruler = s.rule != null ? 'on' : '';
+    const CM = CM0.map((v, i) => v.map((n) => n * s.k[i]));
+    /* sample numbers: the real app shows its own measured size and spread */
+    const prog = s.pass > 2 ? .9 + s.cover * .1 : s.pass > 1 ? .6 + s.cover * .3 : s.cover * .6, mm = Math.max(2, Math.round(10 - 8 * Math.pow(prog, .8))), within = (n) => s.unit === 'cm' ? 'Within ' + n + ' mm' : 'Within ' + Math.max(.04, n / 25.4).toFixed(2) + ' in', est = (i) => { const v = CM[s.idx][i] + [.7, -.5, .6][i] * Math.pow(1 - prog, 1.6), u = s.unit === 'cm'; return s.cover === 0 && s.pass === 1 ? 'About ' + (u ? Math.round(v) + ' cm' : (v / 2.54).toFixed(0) + ' in') : this.len(v); };
+    const typed = parseFloat(String(s.rule || '').replace(',', '.')), real = CM0[s.idx][0] * s.k[s.idx], typedCm = s.unit === 'cm' ? typed : typed * 2.54, odd = typed > 0 && Math.abs(typedCm / CM0[s.idx][0] - 1) > .15, missing = scr === 'scan' && s.part && !s.only && !s.fix && !s.trouble && s.locked;
+    const match = () => { if (!(typed > 0) || odd) return; const k = s.k.slice(), m = s.matched.slice(); k[s.idx] = typedCm / CM0[s.idx][0]; m[s.idx] = 1; this.setState({ k, matched: m, rule: null }); };
+    const none = s.gone.length > 2, bad = ['dark', 'lost'].includes(s.trouble); if (scr === 'library' && none) { on.library = ''; on.empty = 'on'; } else on.empty = '';
+    on.menu = s.menu != null && !s.ask && s.naming == null ? 'on' : ''; on.naming = s.naming != null ? 'on' : ''; on.sorting = s.sorting ? 'on' : ''; if (scr === 'list') sel.library = 'sel'; sel.cm = s.unit === 'cm' ? 'sel' : ''; sel.inch = s.unit === 'in' ? 'sel' : ''; sel.vibOn = s.vib ? 'sel' : ''; 
+    const names = s.names, it = { name: names[s.idx], w: this.len(CM[s.idx][0]), h: this.len(CM[s.idx][1]), d: this.len(CM[s.idx][2]) }, vol = (i) => CM[i][0] * CM[i][1] * CM[i][2];
+    const size = (i) => CM[i].map((v) => (s.unit === 'cm' ? v : v / 2.54).toFixed(1)).join(' × ') + (s.unit === 'cm' ? ' cm' : ' in');
+    const hits = [0, 1, 2].filter((i) => !s.gone.includes(i) && names[i].toLowerCase().includes(s.query.trim().toLowerCase())).sort((a, b) => s.sort === 'name' ? names[a].localeCompare(names[b]) : s.sort === 'size' ? vol(b) - vol(a) : a - b);
+    const begin = () => { if (s.choice === 'room') { if (this.stage) this.stage.room(0); this.to('rscan', { rp: 0 }); return; } if (this.stage) this.stage.fresh(); const i = s.gone.includes(0) ? s.idx : 0; this.to('scan', { cover: 0, limit: 1, pass: 1, noflip: false, skipped: false, idx: i, locked: false, seen: true, enh: false, part: false, only: false, fix: false }); };
+    const drag = (i) => ({
+      down: (e) => { this.sw = { i, x: e.clientX, y: e.clientY, from: s.swipe === i ? -96 : 0, el: e.currentTarget.querySelector('.face'), k: 402 / this.r.root.getBoundingClientRect().width, t: performance.now(), v: 0, on: false }; },
+      drag: (e) => { const d = this.sw; if (!d || d.i !== i) return; const dx = (e.clientX - d.x) * d.k; if (!d.on) { if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(e.clientY - d.y) * d.k) return; d.on = true; e.currentTarget.querySelector('.under').style.visibility = 'visible'; try { e.currentTarget.setPointerCapture(e.pointerId); } catch (x) {} d.el.style.transition = 'none'; } let to = d.from + dx; if (to > 0) to *= .2; if (to < -96) to = -96 + (to + 96) * .3; const now = performance.now(); d.v = (to - (d.to == null ? d.from : d.to)) / Math.max(8, now - d.t) * 1000; d.t = now; d.to = to; d.el.style.transform = 'translateX(' + to + 'px)'; },
+      drop: (e) => { const d = this.sw, under = e.currentTarget.querySelector('.under'); this.sw = null; if (!d || !d.on) return; const open = d.to + d.v * .12 < -48; d.el.style.transition = ''; d.el.style.transform = 'translateX(' + (open ? -96 : 0) + 'px)'; under.style.visibility = open ? 'visible' : 'hidden'; this.setState({ swipe: open ? i : null }); }
+    });
+    const at = (e) => { const b = e.currentTarget.getBoundingClientRect(), r = this.r.root.getBoundingClientRect(), y = (b.bottom - r.top) * 402 / r.width + 4, tall = 164 + 52 * (this.state.scans.some((n) => n > 1) ? 2 : 1); return y > 760 - tall ? y - tall : y; };
+    const save = () => { const n = s.draft.trim(); if (!n) return; this.setState({ names: names.map((v, i) => i === s.naming ? n : v), naming: null, menu: null }); };
+    on.alert = s.ask ? 'on' : ''; on.tabs = ['library', 'spaces', 'settings', 'list'].includes(scr) ? 'on' : ''; on.scrim = scr === 'scan' || scr === 'room' ? 'on' : '';
+    sel.model = s.plan ? '' : 'sel'; sel.plan = s.plan ? 'sel' : '';
+    const local = (e) => { const b = this.r.root.getBoundingClientRect(), k = 402 / b.width; return [(e.clientX - b.left) * k, (e.clientY - b.top) * k]; };
+    const setLamp = (x, y) => { this.lamp = [Math.max(.1, Math.min(.9, x)), Math.max(.17, Math.min(.74, y))]; this.sync(); };
+    const flipIt = () => { this.dissolve(420); if (this.stage) this.stage.cover(0); this.to('scan', { pass: 2, cover: 0, locked: false, skipped: false }); }, got = this.stage && this.stage.FOUND ? this.stage.FOUND : [], wt = this.stage && this.stage.WALLS ? this.stage.WALLS : [0, .1, .3, .6, .9], walls = wt.slice(1).filter((v) => s.rp >= v).length, dash = [76, 100, 76, 100].reduce((n, len, i) => n + len * Math.max(0, Math.min(1, (s.rp - wt[i]) / (wt[i + 1] - wt[i]))), 0) / 3.52, items = got.filter((f) => s.rp >= f.at).length;
+    const secs = Math.max(1, Math.ceil((100 - s.pct) / 12.5));
+    const is = {}; Object.keys(sel).forEach((k) => { is[k] = !!sel[k]; });
+    const ASK = {
+      scan: ['Discard scan?', s.enh ? 'Your saved model won’t change.' : 'You’ll lose what you’ve captured so far.', 'Keep scanning', 'Discard', () => this.to(s.enh ? 'studio' : 'choose', s.enh ? { tool: 'light' } : {})],
+      review: ['Discard scan?', s.enh ? 'Your saved model won’t change.' : 'You’ll need to walk around the object again.', 'Keep scan', 'Discard', () => this.to(s.enh ? 'studio' : 'choose', s.enh ? { tool: 'light' } : {})],
+      undo: ['Undo scan ' + s.scans[s.menu == null ? s.idx : s.menu] + '?', 'The model will go back to how it was before that scan.', 'Keep', 'Undo scan', () => { const i = s.menu == null ? s.idx : s.menu, scans = s.scans.slice(); scans[i]--; if (this.stage) this.stage.undo(i); this.dissolve(420); this.setState({ scans, ask: '', menu: null }); }],
+      room: ['Discard room?', 'You’ll need to scan it again.', 'Keep', 'Discard', () => this.to('choose')],
+      build: ['Stop building?', 'Your scan is kept, but the model will start again from the beginning.', 'Keep building', 'Stop', () => this.to('review')]
+      ,delete: ['Delete scan?', '“' + names[s.menu == null ? s.idx : s.menu] + '” will be removed from this iPhone. You can’t undo this.', 'Keep scan', 'Delete', () => this.drop(s.menu)]
+    }[s.ask || this.lastAsk || 'scan'];
+    if (s.ask) this.lastAsk = s.ask;
+    const mid = (p) => Math.atan2(p[1][1] - p[0][1], p[1][0] - p[0][0]);
+    return Object.assign({}, this.refs_, {
+      alert: { title: ASK[0], note: ASK[1], keepText: ASK[2], goText: ASK[3], go: ASK[4], keep: () => this.setState({ ask: '', menu: null, swipe: null }) },
+      sceneO: scr === 'list' || scr === 'settings' || s.hold ? 0 : 1, sceneT: s.hold || s.cut ? 'none' : 'opacity .3s ease, filter .5s ease', sceneF: s.trouble === 'dark' && scr === 'scan' ? 'brightness(.42)' : 'none',
+      query: s.query, setQuery: (e) => this.setState({ query: e.target.value }), draft: s.draft, setDraft: (e) => this.setState({ draft: e.target.value.slice(0, 60) }),
+      sorts: [['new', 'Newest'], ['name', 'Name'], ['size', 'Largest']].map(([id, name]) => ({ name, on: s.sort === id, tick: s.sort === id ? 1 : 0, pick: () => this.setState({ sort: id, sorting: false }) })), sortOpen: () => this.setState({ sorting: true, swipe: null }), clearQuery: () => this.setState({ query: '' }),
+      found: hits.map((i) => ({ i, name: names[i], date: DATES[i], size: size(i), thumb: THUMBS[i] || '', open: () => s.swipe === i ? this.setState({ swipe: null }) : this.open(i), more: (e) => { this.opener = e.currentTarget; this.setState({ menu: i, menuY: at(e), swipe: null }); }, remove: () => this.setState({ menu: i, ask: 'delete' }), x: 'translateX(' + (s.swipe === i ? -96 : 0) + 'px)', tab: s.swipe === i ? 0 : -1, shut: s.swipe !== i, vis: s.swipe === i ? 'visible' : 'hidden', ...drag(i), moreLabel: 'More for ' + names[i] })),
+      nothing: !hits.length, nothingText: 'No scans match “' + s.query + '”.',
+      more: (e) => { this.opener = e.currentTarget; this.setState({ menu: s.idx, menuY: 120 }); }, menuY: s.menuY + 'px', menuTap: (e) => { if (e.target === e.currentTarget) this.setState({ menu: null, sorting: false }); }, menuName: names[s.menu == null ? s.idx : s.menu], menuKey: (e) => { if (e.key === 'Escape') { const o = s.sorting ? document.querySelector('[aria-label="Sort"]') : this.opener; setTimeout(() => o && o.isConnected && o.focus(), 60); this.setState({ menu: null, sorting: false }); return; } const d = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (d) { e.preventDefault(); const l = [...e.currentTarget.querySelectorAll('button')]; l[(l.indexOf(document.activeElement) + d + l.length) % l.length].focus(); } },
+      enhance: () => this.improve(s.idx), enhanceMenu: () => this.improve(s.menu == null ? s.idx : s.menu), canUndo: s.scans[s.menu == null ? s.idx : s.menu] > 1, undoLabel: 'Undo scan ' + s.scans[s.menu == null ? s.idx : s.menu], undoMenu: () => this.setState({ ask: 'undo' }),
+      better: { title: s.base < 98 ? 'Make it better' : 'Already scanned well', note: s.base < 98 ? s.base + '% is scanned well. Scan again to fix the yellow spots and add detail.' : 'Every spot is green. Another scan can still add close-up detail.', go: () => { this.dissolve(420); this.to('scan', { pass: 3, enh: true, cover: 0, limit: 1, noflip: false, skipped: false, locked: false }); } },
+      rename: () => this.setState({ naming: s.menu, draft: names[s.menu] }), remove: () => this.setState({ ask: 'delete' }), nameCancel: () => this.setState({ naming: null, menu: null }), nameSave: save, nameOff: !s.draft.trim(), nameKey: (e) => { if (e.key === 'Escape') this.setState({ naming: null, menu: null }); if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); save(); } },
+      setCm: () => this.setState({ unit: 'cm' }), setInch: () => this.setState({ unit: 'in' }), setVib: () => this.setState({ vib: !s.vib }), openTips: () => this.to('tips', { from: 'choose' }), cropText: this.len(CM[s.idx][1] * .85 * s.crop / 100),
+      tips: TIPS.map(([name, note]) => ({ name, note })), tipsFromSettings: () => this.to('tips', { from: 'settings' }), tipsClose: () => this.to(s.from), tipsDone: () => this.to(s.from), tipsLabel: 'Done',
+      big: BIG ? 'big' : '', studioBack: () => this.back(), backLabel: s.via === 'list' ? 'Back to all scans' : 'Back to library',
+      denied: s.trouble === 'denied', steps: ['Tap Open Settings', 'Turn on Camera', 'Come back here to scan'].map((name, i) => ({ n: i + 1, name })), lockedOn: scr === 'scan' && s.locked && !s.running && s.cover === 0 && !s.trouble && !missing && !s.fix,
+      turn: s.noflip ? { title: 'Leave it where it is', note: 'It’s too plain to match up after a flip. Walk around again, holding your phone lower.', main: 'Start lower round', go: flipIt, skip: () => this.to('review', { skipped: true }) } : { title: 'Now flip it over', note: 'The part without dots was hidden underneath. Turn the object over, then walk around it again.', main: 'I’ve flipped it', go: flipIt, skip: () => this.to('review', { skipped: true }) },
+      planDash: dash, planTurn: 'translate(21 18) rotate(' + (-89 + s.rp * 349) + ')', plan: SPOTS.map((q, i) => q && { x: q[0], y: q[1], w: q[2], h: q[3], o: got[i] && s.rp >= got[i].at ? .55 : 0 }).filter(Boolean),
+      rs: { off: s.rp >= 1, title: s.rp >= 1 ? 'Room captured' : s.rrun ? 'Turn right slowly' : s.rp ? 'Paused' : 'Point at a wall', note: s.rp >= 1 ? 'Checking your scan.' : s.rrun ? 'Keep the top and bottom of the walls in view.' : s.rp ? 'Face the last wall you scanned, then continue.' : 'Stand where you can see the floor and ceiling.', found: s.rp ? walls + (walls === 1 ? ' wall, ' : ' walls, ') + items + (items === 1 ? ' item found' : ' items found') : '', label: s.rrun ? 'Pause' : s.rp ? 'Continue' : 'Start scan', btn: s.rrun ? 'line' : 'main', act: () => { if (s.rp < 1) this.setState({ rrun: !s.rrun }); } },
+      leaveRoom: () => s.rp ? this.setState({ ask: 'room' }) : this.to('choose'), roomAgain: () => { this.dissolve(420); if (this.stage) this.stage.room(0); this.to('rscan', { rp: 0 }); },
+      next: begin, failed: s.failed, barD: s.failed || s.done ? 'none' : 'block',
+      space: { l: this.far(5.4), w: this.far(4.2), c: this.far(2.4) },
+      is, alertKey: (e) => { if (e.key === 'Escape') this.setState({ ask: '', menu: null, swipe: null }); },
+      sceneKey: (e) => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!d || !this.stage) return; e.preventDefault(); if (scr === 'library') this.setState({ idx: this.next(d) }); else this.stage.spin(d * .5); },
+      leaveScan: () => s.cover > 0 || s.pass > 1 ? this.setState({ ask: 'scan' }) : this.to('choose'), leaveReview: () => this.setState({ ask: 'review' }),
+      trust: s.matched[s.idx] ? 'Matched to your ruler' : within(2), ruler: { label: s.matched[s.idx] ? 'Match again' : 'Match to a ruler', open: () => this.setState({ rule: '' }), close: () => this.setState({ rule: null }), save: match, key: (e) => { if (e.key === 'Escape') this.setState({ rule: null }); if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); match(); } }, value: s.rule || '', set: (e) => this.setState({ rule: e.target.value.slice(0, 7) }), field: 'Real width in ' + (s.unit === 'cm' ? 'centimetres' : 'inches'), bad: !(typed > 0) || odd, tone: odd ? '#FFB829' : '#D5DADF', note: odd ? 'That’s far from ' + this.len(real) + '. Check you measured the width.' : 'Measure the real object’s width in ' + (s.unit === 'cm' ? 'centimetres' : 'inches') + '. Every size will be corrected to match.' },
+      points: { on: () => this.setState({ two: true }), off: () => this.setState({ two: false }), size: s.gap ? this.len(s.gap * s.k[s.idx]) : '', note: s.gap ? 'Tap the model to measure again.' : s.gap === null ? 'Tap two points on the model.' : 'Now tap the second point.' },
+      mend: { can: s.idx === 1, btn: s.mended ? 'line' : 'main', label: s.mended ? 'Undo repair' : 'Repair', act: () => this.setState({ mended: !s.mended }), note: s.idx !== 1 ? 'No missing pieces found on this model.' : s.mended ? 'Rebuilt by copying the good side. The dotted part is a guess, not a scan.' : 'A piece is missing from the rim. Copy the good side to fill it in.' },
+      alt: { show: scr === 'scan' && s.locked && !s.running && s.cover === 0 && s.pass === 1 && !s.trouble && !s.fix, label: missing ? 'Scan only this part' : 'Fix outline', act: () => missing ? this.setState({ only: true }) : this.setState({ fix: true }) },
+      begun: scr === 'scan' && s.cover > 0 && s.cover < s.limit, warn: missing || bad || (s.slow && s.running),
+      again: () => { this.dissolve(420); if (this.stage) this.stage.redo(); this.setState({ cover: 0, running: false, slow: false, trouble: '' }); },
+      kindTip: { camera: 'You’ll need good light and space to walk all the way around it.', room: 'Turn on the lights and clear a path along the walls.', chair: 'You’ll need good light and about a metre of space on every side.' }[s.choice],
+      buildTitle: s.failed ? 'Couldn’t build model' : s.done ? (s.enh ? 'Model improved' : 'Model ready') : s.enh ? 'Improving model' : 'Building model', buildBtn: s.done || s.failed ? 'main' : 'line', buildLabel: s.failed ? 'Try again' : s.done ? 'View model' : 'Cancel',
+      buildAct: () => s.failed ? (this.stage && this.stage.setBuild(0), this.to('build')) : s.done ? this.to('studio', { tool: 'light', finish: 'colour', crop: 0 }) : this.setState({ ask: 'build' }),
+      home: () => { if (this.stage) this.stage.home(); }, hintO: s.moved ? 0 : 1,
+      rotL: () => { if (this.stage) this.stage.spin(-1); }, rotR: () => { if (this.stage) this.stage.spin(1); },
+      sheetDown: (e) => { if (e.target.closest('button')) return; e.stopPropagation(); this.sy = local(e)[1]; try { e.currentTarget.setPointerCapture(e.pointerId); } catch (x) {} this.r.sheet.style.transition = 'none'; },
+      sheetMove: (e) => { if (this.sy == null) return; e.stopPropagation(); const y = Math.max(0, local(e)[1] - this.sy), n = performance.now(); this.sv = .5 * (this.sv || 0) + .5 * (y - (this.sd || 0)) / Math.max(8, n - (this.st || n - 16)); this.st = n; this.sd = y; this.r.sheet.style.setProperty('--drag', this.sd + 'px'); },
+      sheetUp: () => { if (this.sy == null) return; const d = this.sd || 0; this.sy = null; this.sd = 0; this.r.sheet.style.transition = ''; this.r.sheet.style.setProperty('--drag', '0px'); const v = this.sv || 0; this.sv = 0; if (d + v * 140 > 90) this.to('studio'); },
+      on, sel, go, tool, item: it, pct: s.pct, frac: s.pct / 100, cropV: s.crop,
+      sceneLabel: (scr === 'spaces' ? '3D model of a living room' : scr === 'rscan' ? 'Camera view of the room' : scr === 'rdone' ? '3D model of the room' : '3D model of a ' + names[s.idx].toLowerCase()) + (scr === 'library' ? '. Left and right arrow keys change scan' : '. Left and right arrow keys turn it'),
+      dots: [0, 1, 2].filter((i) => !s.gone.includes(i)).map((i) => ({ label: 'Show ' + names[i], w: i === s.idx ? '22px' : '7px', o: i === s.idx ? 1 : .3, on: i === s.idx, pick: () => { this.dx = i > s.idx ? 1 : -1; this.setState({ idx: i }); } })),
+      kinds: KINDS.map(([id, name, note]) => ({ name, note, on: s.choice === id, sel: s.choice === id ? 'sel' : '', tick: s.choice === id ? 1 : 0, pick: () => this.setState({ choice: id }) })),
+      finishes: [['colour', 'Colour'], ['clay', 'Clay'], ['wireframe', 'Wire'], ['glass', 'Glass']].map(([id, name]) => ({ name, on: s.finish === id, sel: s.finish === id ? 'sel' : '', pick: () => this.setState({ finish: id }) })),
+      files: FILES.map(([name, note, size]) => ({ name, note, size, on: s.file === name, sel: s.file === name ? 'sel' : '', pick: () => this.setState({ file: name, shared: false }) })),
+      share: () => this.setState({ shared: true }), shareText: s.shared ? s.file + ' is ready to send' : 'Share ' + s.file,
+      shutter: () => { if (s.fix) { this.setState({ fix: false, only: s.part }); return; } if (missing) { this.setState({ part: false }); return; } if (s.trouble === 'denied') { this.setState({ trouble: '', locked: false }); return; } if (s.trouble === 'dark') { this.setState({ trouble: '' }); return; } if (s.locked && s.cover < s.limit) this.setState({ running: !s.running }); },
+      shutterLabel: s.fix ? 'Done' : missing ? 'Add missing part' : s.trouble === 'denied' ? 'Open Settings' : s.running || s.trouble === 'dark' ? 'Pause' : s.cover > 0 ? 'Continue' : 'Start scan', scanBtn: s.running || s.trouble === 'dark' || s.cover >= s.limit ? 'line' : 'main', scanOff: ['dark', 'denied'].includes(s.trouble) ? false : ['first', 'none', 'lost'].includes(s.trouble) || !s.locked || s.cover >= s.limit,
+      live: { cov: s.choice === 'chair' ? (s.cover > 0 ? s.skin + '% scanned' : '') : s.enh ? 'Scan ' + (s.scans[s.idx] + 1) + ': ' + s.skin + '% scanned' : s.cover > 0 ? (s.pass > 2 ? 'Close-ups: ' : 'Round ' + s.pass + ': ') + (s.pass > 2 ? Math.round(s.cover * 100) + '% done' : s.skin + '% scanned') : s.pass === 2 ? 'Round 2' : '', w: est(0), h: est(1), d: est(2), dist: ['denied', 'first', 'none', 'lost'].includes(s.trouble) ? '' : s.cover > 0 || s.pass > 1 ? within(mm) : this.far(.9) + ' away' },
+      scanTone: missing || bad || (s.slow && s.running) ? '#FFB829' : '#FFFFFF',
+      scanTitle: s.fix ? 'Fix the outline' : missing ? 'Part is missing' : s.trouble ? { denied: 'Camera is off', first: 'Getting ready', none: 'Tap an object', dark: 'Add more light', lost: 'Object lost' }[s.trouble] : s.cover >= s.limit ? (s.pass < 2 && s.choice !== 'chair' ? 'Round 1 done' : 'All done') : !s.locked ? (s.enh ? 'Matching your model' : s.check ? 'Finding every part' : 'Tracing the outline') : !s.running ? (s.cover > 0 ? 'Paused' : s.pass > 2 ? 'Move in close' : 'Locked on') : s.slow ? 'Slow down' : 'Keep moving left',
+      scanNote: s.fix ? (s.part ? 'Tap the missing part to add it.' : 'Tap a part to leave it out.') : missing ? 'The outline stops before the object does.' : s.trouble ? { denied: 'Turn it on in Settings to start scanning.', first: 'Downloading the tool that finds objects.', none: 'An outline will show what gets scanned.', dark: 'The camera can’t see enough detail.', lost: 'Point at it again, then tap it.' }[s.trouble] : s.cover >= s.limit ? (s.pass < 2 && s.choice !== 'chair' ? 'One more to get the bottom.' : 'Checking your scan.') : !s.locked ? 'Hold your phone steady.' : !s.running ? (s.cover > 0 ? 'Continue from the bright mark on the ring.' : s.pass > 2 ? 'Hold your phone about ' + (s.unit === 'cm' ? '20 cm' : '8 in') + ' away.' : s.pass > 1 ? 'Same object, other side up.' : 'To switch, tap a different object.') : s.slow ? 'The outline is slipping.' : s.enh ? 'Turn the yellow spots green.' : s.pass > 2 ? 'Each new dot is extra detail.' : 'Yellow is seen once. Green is fully scanned.',
+      rev: s.enh ? { title: 'Scan ' + (s.scans[s.idx] + 1) + ' done', note: s.skin > s.base ? 'Well-scanned surface went from ' + s.base + '% to ' + s.skin + '%.' : 'This scan added close-up detail.', main: 'Improve model', act: go.build, gaps: false } : s.skipped ? { title: 'Bottom not scanned', note: 'The underside will be missing from your model.', main: 'Scan the bottom', act: () => { if (this.stage) this.stage.cover(1); this.to('flip', { pass: 1, cover: 1 }); }, gaps: true, skip: 'Build anyway' } : s.pass > 2 ? { title: 'Close-ups captured', note: 'Every round will be joined into one detailed model.', main: 'Build model', act: go.build, gaps: false } : s.pass > 1 && s.noflip ? { title: 'Ready to build', note: 'The very bottom may look blurry.', main: 'Build model', act: go.build, gaps: false } : { title: 'Every side captured', note: 'Go round once more, up close, to pick up fine detail.', main: 'Scan close-ups', act: () => { this.dissolve(420); if (this.stage) this.stage.cover(0); this.to('scan', { pass: 3, cover: 0, locked: false }); }, gaps: true, skip: 'Build now' },
+      left: s.failed ? 'Your photos are saved. Try again, or scan with more light.' : s.done ? (s.enh ? 'Now made from ' + s.scans[s.idx] + ' scans' : 'Saved to your library') : 'About ' + secs + (secs === 1 ? ' second left' : ' seconds left'),
+      setCrop: (e) => this.setState({ crop: Number(e.target.value) }), view3d: () => this.setState({ plan: false }), viewPlan: () => this.setState({ plan: true }),
+      down: (e) => { if (e.target.closest && e.target.closest('button,input,label,.hit,.item')) return; const p = local(e); this.tapAt = p; this.pts = this.pts || {}; this.pts[e.pointerId] = p; if (Object.keys(this.pts).length === 2) { this.tw = mid(Object.values(this.pts)); if (this.stage) this.stage.up(p[0]); } else if (this.stage) this.stage.down(p[0], p[1]); try { e.currentTarget.setPointerCapture(e.pointerId); } catch (x) {} },
+      move: (e) => { if (!this.stage) return; const p = local(e); if (e.pointerType === 'mouse') this.stage.tilt(p[0] / 201 - 1, p[1] / 437 - 1); if (this.pts && this.pts[e.pointerId]) { this.pts[e.pointerId] = p; if (scr === 'room' && !s.moved) this.setState({ moved: true }); const v = Object.values(this.pts); if (v.length === 2) { const a = mid(v); let d = a - this.tw; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; this.tw = a; this.stage.turn(-d); return; } } this.stage.move(p[0], p[1]); },
+      up: (e) => { if (this.pts) delete this.pts[e.pointerId]; if (!this.stage) return; const u = local(e), d = this.stage.up(u[0]), tap = this.tapAt && Math.hypot(u[0] - this.tapAt[0], u[1] - this.tapAt[1]) < 9; if (scr === 'scan' && s.fix) { if (tap && this.stage.extra(u[0], u[1])) this.setState({ part: !s.part }); return; } if (scr === 'studio' && s.tool === 'measure' && s.two) { if (tap) { const g = this.stage.point(u[0], u[1]); if (g !== undefined) this.setState({ gap: g === null ? 0 : g }); } return; } if (scr === 'scan' && ['none', 'lost'].includes(s.trouble)) { const k = this.stage.pick(u[0], u[1]); if (k >= 0 && (s.trouble === 'none' || k === s.idx)) this.setState({ idx: k, trouble: '', locked: false }); return; } if (scr === 'scan' && s.trouble !== 'first' && s.cover === 0 && s.pass === 1 && !s.running && this.tapAt && Math.hypot(u[0] - this.tapAt[0], u[1] - this.tapAt[1]) < 12) { const k = this.stage.pick(u[0], u[1]); if (k >= 0 && k !== s.idx) this.setState({ idx: k, locked: false, part: false, only: false }); } if (d) this.setState({ idx: this.next(d) }); },
+      lampDown: (e) => { e.stopPropagation(); this.ld = true; try { e.currentTarget.setPointerCapture(e.pointerId); } catch (x) {} },
+      lampMove: (e) => { if (!this.ld) return; e.stopPropagation(); const p = local(e); setLamp(p[0] / 402, p[1] / 874); },
+      lampUp: () => { this.ld = false; },
+      lampKey: (e) => { const d = { ArrowLeft: [-.05, 0], ArrowRight: [.05, 0], ArrowUp: [0, -.03], ArrowDown: [0, .03] }[e.key]; if (d) { e.preventDefault(); setLamp(this.lamp[0] + d[0], this.lamp[1] + d[1]); } }
+    });
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>K Scan: before and after</title>
+<style>
+:root { --page: #24282c; --ink: #ffffff; --soft: #c3cad1; --line: #59616a; --black: #000000; --face: -apple-system, 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; --k: .84; }
+* { box-sizing: border-box; } html, body { overflow-x: clip; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 400 17px/24px var(--face); }
+main { display: grid; grid-template-columns: 210px auto; justify-content: center; gap: 40px; padding: 28px 24px; }
+h1 { margin: 0 0 8px; font-size: 26px; line-height: 30px; } h2 { margin: 0 0 10px; font-size: 19px; line-height: 24px; } p { margin: 0; color: var(--soft); }
+nav { margin-top: 18px; border-top: 1px solid var(--line); } nav button { display: block; width: 100%; padding: 6px 10px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; } nav button[aria-pressed=true] { background: var(--ink); color: var(--black); font-weight: 600; }
+a { color: inherit; } .opt { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-top: 8px; } .opt input { width: 22px; height: 22px; margin: 0; accent-color: var(--ink); }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.phones { display: flex; flex-wrap: wrap; gap: 32px; } .phone { width: calc(402px * var(--k)); } .screen { height: calc(874px * var(--k)); overflow: clip; border-radius: 44px; background: var(--black); }
+iframe { display: block; width: 402px; height: 874px; border: 0; transform: scale(var(--k)); transform-origin: 0 0; }
+#none { display: grid; place-items: center; height: 100%; padding: 32px; text-align: center; } [hidden] { display: none !important; }
+@media (max-width: 820px) { main { grid-template-columns: minmax(0, 1fr); gap: 24px; } nav { display: flex; flex-wrap: wrap; } nav button { width: auto; min-height: 44px; } }
+</style></head><body><main>
+<div><h1>K Scan, colour in the black</h1><p>Pick a screen, or use the phones like the real app. <a href="icon.html">See the icon</a></p><label class="opt"><input type="checkbox" id="big"> Larger text</label><nav aria-label="Screens" id="nav"></nav></div>
+<div class="phones"><section class="phone"><h2>New</h2><div class="screen"><iframe id="new" title="New design"></iframe></div></section>
+<section class="phone"><h2>Before</h2><div class="screen"><iframe id="old" title="Design before the added colour"></iframe><p id="none">There was no screen for this before.</p></div></section></div>
+</main><script>
+const S = [['launch', 'Welcome', 1], ['library', 'Library', 1], ['list', 'All scans', 1], ['sort', 'Sort menu', 1], ['menu', 'Rename or delete', 1], ['confirm', 'Delete check', 1], ['empty', 'Empty library', 1], ['choose', 'New scan', 1], ['tips', 'Scanning tips', 1], ['denied', 'Camera is off', 1], ['none', 'Nothing selected', 1], ['scan', 'Scanning', 1], ['flip', 'Flip it over', 1], ['round2', 'Round 2', 1], ['plain', 'Too plain to flip', 1], ['dark', 'Too dark', 1], ['lost', 'Object lost', 1], ['review', 'Review', 1], ['skipped', 'Bottom not scanned', 1], ['build', 'Building', 1], ['failed', 'Build failed', 1], ['ready', 'Model ready', 1], ['studio', 'Model studio', 1], ['trim', 'Trim', 1], ['room', 'View in room', 1], ['export', 'Export', 1], ['rstart', 'Room: start', 1], ['rscan', 'Room: scanning', 1], ['rdone', 'Room captured', 1], ['spaces', 'Spaces', 1], ['settings', 'Settings', 1]];
+const $ = (i) => document.getElementById(i), nav = $('nav');
+let last = []; $('big').onchange = () => show(...last);
+const show = (id, was) => { last = [id, was]; $('new').src = 'app.html?' + ($('big').checked ? 'big&' : '') + id + '#' + id; $('old').hidden = !was; $('none').hidden = !!was; $('old').src = was ? 'before-color.html?' + id + '#' + id : 'about:blank'; [...nav.children].forEach((b) => b.setAttribute('aria-pressed', b.dataset.id === id)); };
+S.forEach(([id, name, was]) => { const b = document.createElement('button'); b.textContent = name; b.dataset.id = id; b.onclick = () => show(id, was); nav.append(b); });
+show('library', 1);
+</script></body></html>
