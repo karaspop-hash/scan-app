@@ -1,3 +1,4 @@
+import simd
 import SwiftUI
 
 /// One finished model: relight it, change its look, measure it, see it in the room, share it.
